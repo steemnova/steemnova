@@ -1167,3 +1167,9 @@ $LNG['lo_continue']							= 'Pulsa aquí si no redirecciona tu navegador.';
 
 // Translated into Spanish by Angelus_ira . All rights reversed (C) 2011
 
+
+//----------------------------------------------------------------------------//
+// Planetview
+$LNG['pv_title']							= 'Planet view';
+$LNG['pv_tooltip']							= '%s (Level %d)';
+$LNG['pv_not_available']					= 'The planet view is not available for this planet.';

@@ -97,7 +97,7 @@ $("#tn3").hide();
 </div>
 {else}&nbsp;{/if}
 		<div class="planeth">
-			<img style="float: left;" src="{$dpath}planeten/{$planetimage}.jpg" height="200" width="200" alt="{$planetname}"></div><div class="planeth">
+			{if $planet_type == 1}<a href="game.php?page=planetview&amp;ajax=1" class="planetview-open" data-title="{$LNG.pv_title|escape:'html'}: {$planetname|escape:'html'}">{/if}<img style="float: left;" src="{$dpath}planeten/{$planetimage}.jpg" height="200" width="200" alt="{$planetname}">{if $planet_type == 1}</a>{/if}</div><div class="planeth">
  {$planetname}<br>
 			
 			{if $buildInfo.buildings}<a href="game.php?page=buildings">{$LNG.lm_buildings}: </a>{$LNG.tech[$buildInfo.buildings['id']]} ({$buildInfo.buildings['level']})<br><div class="timer" data-time="{$buildInfo.buildings['timeleft']}">{$buildInfo.buildings['starttime']}</div>{else}<a href="game.php?page=buildings">{$LNG.lm_buildings}: {$LNG.ov_free}</a><br>{/if}

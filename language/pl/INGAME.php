@@ -1189,3 +1189,9 @@ $LNG['lo_continue']						= 'Kliknij tutaj, jeśli nie chcesz zostać przeniesion
 
 // Translated into Polish by Sirgomo . All rights reversed (C) 2012
 // Edited by TheRavikin. All rights resteemed (C) 2018
+
+//----------------------------------------------------------------------------//
+// Planetview
+$LNG['pv_title']							= 'Planet view';
+$LNG['pv_tooltip']							= '%s (Level %d)';
+$LNG['pv_not_available']					= 'The planet view is not available for this planet.';

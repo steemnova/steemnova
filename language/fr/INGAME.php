@@ -1156,4 +1156,9 @@ $LNG['lo_logout']						= 'Session terminée';
 $LNG['lo_redirect']						= 'avant';
 $LNG['lo_notify']						= 'Vous serez redirigé dans <span id="seconds"> 5 </ span> secondes';
 $LNG['lo_continue']						= 'Cliquez ici pour être redirigé immédiatement.';
+//----------------------------------------------------------------------------//
+// Planetview
+$LNG['pv_title']							= 'Planet view';
+$LNG['pv_tooltip']							= '%s (Level %d)';
+$LNG['pv_not_available']					= 'The planet view is not available for this planet.';
 ?>
