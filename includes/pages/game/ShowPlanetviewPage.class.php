@@ -46,7 +46,7 @@ class ShowPlanetviewPage extends AbstractGamePage
 		}
 
 		$config		= require 'includes/planetview.config.php';
-		$input		= PlanetViewInput::fromPlanet($planet, $resource, array_keys($config['slots']), function($elementId) use ($USER, $planet) {
+		$input		= PlanetViewInput::fromPlanet($planet, $resource, array_keys($config['surfaceSlots'] + $config['orbitSlots']), function($elementId) use ($USER, $planet) {
 			return BuildFunctions::isTechnologieAccessible($USER, $planet, $elementId);
 		});
 
@@ -70,7 +70,9 @@ class ShowPlanetviewPage extends AbstractGamePage
 		$this->assign(array(
 			'planetName'	=> $planet['name'],
 			'assetPath'		=> self::ASSET_DIRECTORY.'/',
+			'scene'			=> $view['scene'],
 			'sphere'		=> $view['sphere'],
+			'orbits'		=> $view['orbits'],
 			'layers'		=> $layers,
 		));
 

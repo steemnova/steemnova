@@ -35,7 +35,7 @@ class PlanetViewAssetsTest extends TestCase
 	public function testEveryBuildingHasAnImageForEveryTier(): void
 	{
 		$service	= new PlanetView($this->config, $this->catalog);
-		foreach(array_keys($this->config['slots']) as $elementId)
+		foreach(array_keys($this->config['surfaceSlots'] + $this->config['orbitSlots']) as $elementId)
 		{
 			for($tier = 1; $tier <= 5; $tier++)
 			{
@@ -52,10 +52,43 @@ class PlanetViewAssetsTest extends TestCase
 		}
 	}
 
-	public function testConstructionSiteMarkerAndGenericSphereExist(): void
+	public function testConstructionSiteMarkersAndGenericSphereExist(): void
 	{
 		$this->assertTrue($this->catalog->has(PlanetView::CONSTRUCTION_SITE));
+		$this->assertTrue($this->catalog->has(PlanetView::ORBITAL_CONSTRUCTION_SITE));
 		$this->assertTrue($this->catalog->has(PlanetView::GENERIC_SPHERE));
+	}
+
+	public function testServiceUsesTheMatchingMarkerForSurfaceAndOrbitSites(): void
+	{
+		$service	= new PlanetView($this->config, $this->catalog);
+		$surfaceId	= array_keys($this->config['surfaceSlots'])[0];
+		$orbitId	= array_keys($this->config['orbitSlots'])[0];
+		$view		= $service->build('normaltempplanet01', array(), array(), array($surfaceId, $orbitId));
+		$images		= array();
+		foreach($view['layers'] as $layer)
+		{
+			$images[$layer['elementId']]	= $layer['image'];
+		}
+		$this->assertSame(PlanetView::CONSTRUCTION_SITE, $images[$surfaceId]);
+		$this->assertSame(PlanetView::ORBITAL_CONSTRUCTION_SITE, $images[$orbitId]);
+	}
+
+	public function testMegastructuresAndMarkersAre512SquareWebp(): void
+	{
+		$files	= array(PlanetView::CONSTRUCTION_SITE, PlanetView::ORBITAL_CONSTRUCTION_SITE);
+		foreach(array_keys($this->config['surfaceSlots'] + $this->config['orbitSlots']) as $elementId)
+		{
+			for($tier = 1; $tier <= 5; $tier++)
+			{
+				$files[]	= $elementId.'_t'.$tier.'.webp';
+			}
+		}
+		foreach($files as $file)
+		{
+			$info	= getimagesize($this->directory.'/'.$file);
+			$this->assertSame(array(512, 512, 'image/webp'), array($info[0], $info[1], $info['mime']), $file);
+		}
 	}
 
 	public function testSpheresAre1200SquareWebp(): void

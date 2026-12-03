@@ -1,30 +1,98 @@
 /* Planetview: stacked, percent-positioned image layers in a square scene. */
+/* The Fancybox content box is sized by overview.js (760px, max. 90% of viewport width and height); the scene fills it. */
 .planetview {
-	width: 600px;
-	max-width: 90vw;
+	width: 100%;
 	margin: 0 auto;
 }
 
+/* Dark space frame: overview.js adds .planetview-modal to #fancybox-wrap while the Planetview is open.
+   Replaces the white Fancybox box and hides its shadow images (.fancybox-bg). */
+#fancybox-wrap.planetview-modal #fancybox-outer {
+	background: #05070f;
+	box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
+}
+
+#fancybox-wrap.planetview-modal #fancybox-content {
+	border-color: #05070f !important;
+}
+
+#fancybox-wrap.planetview-modal .fancybox-bg {
+	display: none;
+}
+
+/* Own stacking context: back orbit parts use negative z-indexes below the sphere (z-index 0). */
 .planetview-scene {
 	position: relative;
+	z-index: 0;
 	width: 100%;
 	padding-top: 100%; /* square */
 	overflow: hidden;
+	/* space: a few CSS stars over a dark radial gradient (no image dependency) */
+	background-color: #05070f;
+	background-image:
+		radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.8), transparent),
+		radial-gradient(1px 1px at 83% 12%, rgba(255, 255, 255, 0.7), transparent),
+		radial-gradient(1.5px 1.5px at 72% 86%, rgba(255, 255, 255, 0.8), transparent),
+		radial-gradient(1px 1px at 22% 78%, rgba(200, 220, 255, 0.7), transparent),
+		radial-gradient(1px 1px at 92% 52%, rgba(255, 255, 255, 0.6), transparent),
+		radial-gradient(1.5px 1.5px at 6% 46%, rgba(255, 240, 220, 0.7), transparent),
+		radial-gradient(1px 1px at 46% 6%, rgba(255, 255, 255, 0.6), transparent),
+		radial-gradient(1px 1px at 58% 95%, rgba(200, 220, 255, 0.6), transparent),
+		radial-gradient(1px 1px at 33% 4%, rgba(255, 255, 255, 0.5), transparent),
+		radial-gradient(1px 1px at 96% 90%, rgba(255, 255, 255, 0.5), transparent),
+		radial-gradient(ellipse at 50% 50%, #16203a 0%, #0a0f1f 45%, #05070f 75%);
 }
 
 .planetview-sphere {
+	position: absolute;
+	height: auto;
+}
+
+/* Orbit lines: back half (upper arc) below the sphere, front half (lower arc) above it but below surface Megastrukturen. */
+.planetview-orbit-lines {
 	position: absolute;
 	top: 0;
 	left: 0;
 	width: 100%;
 	height: 100%;
+	pointer-events: none;
+	overflow: visible;
 }
 
+.planetview-orbit-lines path {
+	fill: none;
+	stroke: rgba(170, 210, 255, 0.35);
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+}
+
+.planetview-orbit-lines-back { z-index: -2; }
+.planetview-orbit-lines-front { z-index: 1; }
+
+/* Square images; width = size per tier (inline). Surface: bottom centre on the slot, rotated by tilt (inline transform). */
 .planetview-layer {
 	position: absolute;
-	width: 16%;
-	transform: translate(-50%, -50%);
 	display: block;
+}
+
+.planetview-surface {
+	-webkit-transform-origin: 50% 100%;
+	transform-origin: 50% 100%;
+}
+
+/* Orbit: left/top/transform/z-index are set by overview.js; hidden until positioned. */
+.planetview-orbit {
+	left: 50%;
+	top: 50%;
+	visibility: hidden;
+}
+
+.planetview-orbit.planetview-orbit-ready {
+	visibility: visible;
+}
+
+.planetview-orbit.planetview-orbit-back {
+	pointer-events: none;
 }
 
 .planetview-layer img {
@@ -32,7 +100,6 @@
 	width: 100%;
 	height: auto;
 }
-
 
 /* Global tooltip (#tooltip.tip, z-index 1000) must sit above the Fancybox modal (z-index 1101). */
 #tooltip.tip {
@@ -62,7 +129,7 @@
 	opacity: 0.8;
 }
 
-.planetview-construction-site::after {
+.planetview-surface.planetview-construction-site::after {
 	content: '';
 	position: absolute;
 	left: 10%;

@@ -7,10 +7,24 @@ class PlanetViewTest extends TestCase
 	private function config(array $overrides = array())
 	{
 		return array_replace(array(
-			'slots'				=> array(
+			'scene'				=> array('sphereDiameter' => 70, 'tiltDamping' => 0.5),
+			'surfaceSlots'		=> array(
 				1	=> array('x' => 40, 'y' => 30),
 				2	=> array('x' => 60, 'y' => 70),
 				6	=> array('x' => 50, 'y' => 50),
+			),
+			'orbits'			=> array(
+				'inner'	=> array('radius' => 42, 'squash' => 0.4, 'period' => 50),
+				'outer'	=> array('radius' => 48, 'squash' => 0.4, 'period' => 75),
+				'spare'	=> array('radius' => 49, 'squash' => 0.4, 'period' => 90),
+			),
+			'orbitSlots'		=> array(
+				4	=> array('orbit' => 'inner', 'phase' => 0.25),
+				21	=> array('orbit' => 'outer', 'phase' => 0.5),
+			),
+			'sizes'				=> array(
+				'surface'	=> array('tiers' => array(10, 12, 14, 16, 18), 'site' => 11),
+				'orbit'		=> array('tiers' => array(20, 22, 24, 26, 28), 'site' => 21),
 			),
 			'tierThresholds'	=> array(1, 5, 10, 15, 20),
 			'tierOverrides'		=> array(6 => array(1, 2, 3, 4, 5)),
@@ -129,7 +143,7 @@ class PlanetViewTest extends TestCase
 	private function allTierAssets()
 	{
 		$files	= array();
-		foreach(array(1, 2, 6) as $elementId)
+		foreach(array(1, 2, 4, 6, 21) as $elementId)
 		{
 			for($tier = 1; $tier <= 5; $tier++)
 			{
@@ -254,12 +268,146 @@ class PlanetViewTest extends TestCase
 		$this->assertGreaterThan($middle, $front);
 	}
 
-	public function testZIndexOfSphereIsBelowAllLayers()
+	public function testZIndexOfSphereIsBelowAllSurfaceLayers()
 	{
 		$view	= $this->build('trockenplanet01', array(1 => 1), array(), array(), $this->allTierAssets());
 		foreach($view['layers'] as $layer)
 		{
+			if($layer['slotType'] !== 'surface')
+			{
+				continue;
+			}
 			$this->assertGreaterThan($view['sphere']['zIndex'], $layer['zIndex']);
 		}
+	}
+
+	public function testSurfaceSlotLayerIsMarkedAsSurface()
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 1), array(), array(), $this->allTierAssets()), 1);
+		$this->assertSame('surface', $layer['slotType']);
+	}
+
+	public function testOrbitSlotLayerCarriesOrbitParameters()
+	{
+		$view	= $this->build('trockenplanet01', array(4 => 1, 21 => 1), array(), array(), $this->allTierAssets());
+		$inner	= $this->layer($view, 4);
+		$this->assertSame('orbit', $inner['slotType']);
+		$this->assertSame('inner', $inner['orbit']);
+		$this->assertEquals(42, $inner['radius']);
+		$this->assertEquals(0.4, $inner['squash']);
+		$this->assertEquals(50, $inner['period']);
+		$this->assertEquals(0.25, $inner['phase']);
+		$outer	= $this->layer($view, 21);
+		$this->assertSame('outer', $outer['orbit']);
+		$this->assertEquals(48, $outer['radius']);
+		$this->assertEquals(75, $outer['period']);
+		$this->assertEquals(0.5, $outer['phase']);
+	}
+
+	public function testEveryConfiguredBuildingGetsExactlyOneLayer()
+	{
+		$ids	= array_map(function($layer) { return $layer['elementId']; }, $this->build('trockenplanet01')['layers']);
+		$this->assertEqualsCanonicalizing(array(1, 2, 4, 6, 21), $ids);
+	}
+
+	public function testViewListsAllOrbitsEvenWithoutBuildings()
+	{
+		$orbits	= $this->build('trockenplanet01')['orbits'];
+		$this->assertSame(array('inner', 'outer', 'spare'), array_column($orbits, 'name'));
+		$this->assertEquals(90, $orbits[2]['period']);
+		$this->assertEquals(49, $orbits[2]['radius']);
+		$this->assertEquals(0.4, $orbits[2]['squash']);
+	}
+
+	public function testViewCarriesSphereDiameter()
+	{
+		$this->assertEquals(70, $this->build('trockenplanet01')['scene']['sphereDiameter']);
+	}
+
+	public static function tierSizes()
+	{
+		return array(array(1, 1, 10), array(5, 2, 12), array(20, 1, 18), array(1, 4, 20), array(20, 4, 28), array(10, 21, 24));
+	}
+
+	/** @dataProvider tierSizes */
+	public function testSizeFollowsTierPerSlotType($level, $elementId, $size)
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array($elementId => $level), array(), array(), $this->allTierAssets()), $elementId);
+		$this->assertEquals($size, $layer['size']);
+	}
+
+	public function testSizeFollowsFallbackTierImage()
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 20), array(), array(), array('1_t2.webp')), 1);
+		$this->assertSame(5, $layer['tier']);
+		$this->assertEquals(12, $layer['size']);
+	}
+
+	public function testSizeIsNullWithoutImage()
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 20), array(), array(), array()), 1);
+		$this->assertNull($layer['size']);
+	}
+
+	public function testConstructionSitesUseTheirOwnSize()
+	{
+		$view	= $this->build('trockenplanet01', array(), array(), array(1, 4), array(PlanetView::CONSTRUCTION_SITE, PlanetView::ORBITAL_CONSTRUCTION_SITE));
+		$this->assertEquals(11, $this->layer($view, 1)['size']);
+		$this->assertEquals(21, $this->layer($view, 4)['size']);
+	}
+
+	public function testUnbuiltAccessibleOrbitBuildingShowsOrbitalMarker()
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(4), array(PlanetView::CONSTRUCTION_SITE, PlanetView::ORBITAL_CONSTRUCTION_SITE)), 4);
+		$this->assertTrue($layer['constructionSite']);
+		$this->assertSame(PlanetView::ORBITAL_CONSTRUCTION_SITE, $layer['image']);
+	}
+
+	public function testOrbitalMarkerFallsBackToNoImageWhenMissing()
+	{
+		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(4), array(PlanetView::CONSTRUCTION_SITE)), 4);
+		$this->assertTrue($layer['constructionSite']);
+		$this->assertNull($layer['image']);
+	}
+
+	private function tiltConfig(array $slots, $damping = 0.5)
+	{
+		$config	= $this->config();
+		$config['surfaceSlots']	= $slots;
+		$config['scene']['tiltDamping']	= $damping;
+		return new PlanetView($config, new ArrayAssetCatalog(array()));
+	}
+
+	private function tilts(PlanetView $service)
+	{
+		$tilts	= array();
+		foreach($service->build('trockenplanet01', array(), array(), array())['layers'] as $layer)
+		{
+			if($layer['slotType'] === 'surface')
+			{
+				$tilts[$layer['elementId']]	= $layer['tilt'];
+			}
+		}
+		return $tilts;
+	}
+
+	public function testSlotInSphereCentreIsNotTilted()
+	{
+		$tilts	= $this->tilts($this->tiltConfig(array(1 => array('x' => 50, 'y' => 40))));
+		$this->assertEquals(0, $tilts[1]);
+	}
+
+	public function testSlotsLeftAndRightOfCentreTiltInOppositeDirections()
+	{
+		$tilts	= $this->tilts($this->tiltConfig(array(1 => array('x' => 32.5, 'y' => 50), 2 => array('x' => 67.5, 'y' => 50))));
+		// half the sphere radius (35) off-centre: real angle asin(0.5) = 30 degrees, damped by 0.5
+		$this->assertEqualsWithDelta(-15, $tilts[1], 0.01);
+		$this->assertEqualsWithDelta(15, $tilts[2], 0.01);
+	}
+
+	public function testTiltDampingIsConfigurable()
+	{
+		$tilts	= $this->tilts($this->tiltConfig(array(2 => array('x' => 67.5, 'y' => 50)), 1.0));
+		$this->assertEqualsWithDelta(30, $tilts[2], 0.01);
 	}
 }

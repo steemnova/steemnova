@@ -22,6 +22,9 @@ class PlanetView
 	const FALLBACK_BIOME	= 'normaltemp';
 	const GENERIC_SPHERE	= 'sphere_generic.webp';
 	const CONSTRUCTION_SITE	= 'construction_site.webp';
+	const ORBITAL_CONSTRUCTION_SITE	= 'orbital_construction_site.webp';
+	const SLOT_SURFACE		= 'surface';
+	const SLOT_ORBIT		= 'orbit';
 	const SPHERE_Z_INDEX	= 0;
 
 	private $config;
@@ -38,14 +41,33 @@ class PlanetView
 		list($biome, $model)	= $this->parseImageName($imageName);
 
 		return array(
+			'scene'		=> array(
+				'sphereDiameter'	=> $this->config['scene']['sphereDiameter'],
+			),
 			'sphere'	=> array(
 				'biome'	=> $biome,
 				'model'	=> $model,
 				'image'	=> $this->sphereImage($biome, $model),
 				'zIndex'	=> self::SPHERE_Z_INDEX,
 			),
+			'orbits'	=> $this->buildOrbits(),
 			'layers'	=> $this->buildLayers($levels, $queuedElementIds, $accessibleElementIds),
 		);
+	}
+
+	private function buildOrbits()
+	{
+		$orbits	= array();
+		foreach($this->config['orbits'] as $name => $orbit)
+		{
+			$orbits[]	= array(
+				'name'		=> $name,
+				'radius'	=> $orbit['radius'],
+				'squash'	=> $orbit['squash'],
+				'period'	=> $orbit['period'],
+			);
+		}
+		return $orbits;
 	}
 
 	private function buildLayers(array $levels, array $queuedElementIds, array $accessibleElementIds)
@@ -53,36 +75,89 @@ class PlanetView
 		$queued		= array_flip(array_map('intval', $queuedElementIds));
 		$accessible	= array_flip(array_map('intval', $accessibleElementIds));
 
-		$layers	= array();
-		foreach($this->config['slots'] as $elementId => $slot)
+		$slots	= array();
+		foreach($this->config['surfaceSlots'] as $elementId => $slot)
 		{
+			$slots[$elementId]	= array(self::SLOT_SURFACE, $slot);
+		}
+		foreach($this->config['orbitSlots'] as $elementId => $slot)
+		{
+			$slots[$elementId]	= array(self::SLOT_ORBIT, $slot);
+		}
+
+		$layers	= array();
+		foreach($slots as $elementId => $typedSlot)
+		{
+			list($slotType, $slot)	= $typedSlot;
+			$sizes				= $this->config['sizes'][$slotType];
 			$level				= isset($levels[$elementId]) ? (int) $levels[$elementId] : 0;
 			$tier				= $this->tierFor($elementId, $level);
 			$underConstruction	= isset($queued[$elementId]);
 			$constructionSite	= $level === 0 && ($underConstruction || isset($accessible[$elementId]));
+			$size				= null;
 
 			if($constructionSite)
 			{
-				$image	= $this->catalog->has(self::CONSTRUCTION_SITE) ? self::CONSTRUCTION_SITE : null;
+				// Bauplatz: scaffold on a Oberflächen-Slot, holographic outline on a Orbit-Slot
+				$marker	= $slotType === self::SLOT_ORBIT ? self::ORBITAL_CONSTRUCTION_SITE : self::CONSTRUCTION_SITE;
+				$image	= $this->catalog->has($marker) ? $marker : null;
+				if($image !== null)
+				{
+					$size	= $sizes['site'];
+				}
 			}
 			else
 			{
-				$image	= $this->tierImage($elementId, $tier);
+				// size follows the image actually used (fallback tier)
+				list($image, $imageTier)	= $this->tierImage($elementId, $tier);
+				if($image !== null)
+				{
+					$size	= $sizes['tiers'][$imageTier - 1];
+				}
 			}
 
-			$layers[]	= array(
+			$layer	= array(
 				'elementId'			=> $elementId,
+				'slotType'			=> $slotType,
 				'image'				=> $image,
-				'x'					=> $slot['x'],
-				'y'					=> $slot['y'],
-				'zIndex'			=> self::SPHERE_Z_INDEX + 1 + (int) round($slot['y'] * 10),
+				'size'				=> $size,
 				'level'				=> $level,
 				'tier'				=> $tier,
 				'underConstruction'	=> $underConstruction,
 				'constructionSite'	=> $constructionSite,
 			);
+
+			if($slotType === self::SLOT_SURFACE)
+			{
+				$layer['x']			= $slot['x'];
+				$layer['y']			= $slot['y'];
+				$layer['zIndex']	= self::SPHERE_Z_INDEX + 1 + (int) round($slot['y'] * 10);
+				$layer['tilt']		= $this->tiltFor($slot['x']);
+			}
+			else
+			{
+				$orbit				= $this->config['orbits'][$slot['orbit']];
+				$layer['orbit']		= $slot['orbit'];
+				$layer['radius']	= $orbit['radius'];
+				$layer['squash']	= $orbit['squash'];
+				$layer['period']	= $orbit['period'];
+				$layer['phase']		= $slot['phase'];
+			}
+
+			$layers[]	= $layer;
 		}
 		return $layers;
+	}
+
+	/**
+	 * Tilt in degrees of a Megastruktur on a Oberflächen-Slot: real surface angle from the horizontal
+	 * offset to the sphere centre, damped. Negative = left of centre, positive = right.
+	 */
+	private function tiltFor($x)
+	{
+		$radius		= $this->config['scene']['sphereDiameter'] / 2;
+		$offset		= max(-1, min(1, ($x - 50) / $radius));
+		return round(rad2deg(asin($offset)) * $this->config['scene']['tiltDamping'], 2);
 	}
 
 	private function tierImage($elementId, $tier)
@@ -92,10 +167,10 @@ class PlanetView
 			$fileName	= $elementId.'_t'.$tier.'.webp';
 			if($this->catalog->has($fileName))
 			{
-				return $fileName;
+				return array($fileName, $tier);
 			}
 		}
-		return null;
+		return array(null, 0);
 	}
 
 	private function tierFor($elementId, $level)

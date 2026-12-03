@@ -8,7 +8,7 @@ Spieler sehen ihren Planeten heute nur als statisches, zufällig gewürfeltes 20
 
 ## Solution
 
-Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer großen, illustrierten Planetenkugel. Die Kugel passt zum Biom des Planeten (Trocken, Wüste, Dschungel, Normal, Wasser, Eis, Gas) und ist eines von 2–3 Modellen pro Biom. Auf der Kugel sitzen an festen Plätzen alle Gebäude des Planeten als Bild-Ebenen; ihr Aussehen wächst mit der Ausbaustufe (in Tiers). Gebäude zeigen beim Hovern Name und Stufe, sind klickbar (führt zur Bauseite), Gebäude im Bau sind markiert, und noch nicht gebaute, aber verfügbare Gebäude erscheinen als Bauplatz. Die Ansicht ist rein visuell – sie ändert keine Spielmechanik.
+Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer großen, illustrierten Planetenkugel. Die Kugel passt zum Biom des Planeten (Trocken, Wüste, Dschungel, Normal, Wasser, Eis, Gas) und ist eines von 2–3 Modellen pro Biom. Jedes Gebäude erscheint als **Megastruktur** (siehe `CONTEXT.md`): ein dominanter, künstlicher Großbau im Stil von *Sins of a Solar Empire*, der sich klar vom Planeten abhebt statt mit dem Gelände zu verschmelzen. Bodengebundene Gebäude stehen an festen Oberflächen-Slots auf der Kugel, raumgestützte Gebäude kreisen animiert auf Orbit-Slots um den Planeten. Das Aussehen wächst mit der Ausbaustufe (in Tiers). Gebäude zeigen beim Hovern Name und Stufe, sind klickbar (führt zur Bauseite), Gebäude im Bau sind markiert, und noch nicht gebaute, aber verfügbare Gebäude erscheinen als Bauplatz. Die Ansicht ist rein visuell – sie ändert keine Spielmechanik.
 
 ## User Stories
 
@@ -19,8 +19,8 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 5. As a player, I want planets of the same biome to look different from each other (2–3 models per biome), so that my colonies don't all look identical.
 6. As a player, I want a planet to always show the same base model, so that it keeps a stable visual identity across visits.
 7. As a player, I want existing planets to get a fitting model automatically, so that I don't need to do anything after the feature ships.
-8. As a player, I want every building on my planet to appear at its own fixed spot on the sphere, so that I learn where each building lives.
-9. As a player, I want a building's image to grow more impressive with higher levels, so that I can see my progress at a glance.
+8. As a player, I want every building on my planet to appear at its own fixed surface slot or orbit, so that I learn where each building lives.
+9. As a player, I want a building's megastructure to grow more impressive with higher levels, so that I can see my progress at a glance.
 10. As a player, I want buildings at level 0 to not appear as built structures, so that the view reflects reality.
 11. As a player, I want unbuilt buildings whose requirements I meet to show a construction-site marker, so that I see what I could build next.
 12. As a player, I want unbuilt buildings whose requirements I don't meet to be hidden, so that the view isn't cluttered with things I can't use.
@@ -32,7 +32,7 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 18. As a player on a small screen, I want the sphere and all buildings to scale down proportionally, so that the view fits my screen without misplaced buildings.
 19. As a player on a high-DPI screen, I want sharp images, so that the view looks good.
 20. As a player, I want buildings further back on the sphere to be drawn behind buildings in front, so that the scene looks spatially correct.
-21. As a player, I want buildings near the sphere's edge to look perspectively correct, so that they appear to sit on the surface.
+21. As a player, I want surface megastructures near the sphere's edge to lean with the curvature and rise above the silhouette, so that they appear to stand on the planet.
 22. As a player, I want the view to work in every game theme, so that switching themes doesn't break it.
 23. As a player, I want the view to load quickly, so that opening it feels instant.
 24. As a player, I want to never see broken-image icons, so that the view looks finished even while assets are still being produced.
@@ -51,6 +51,14 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 37. As a developer, I want the core mapping logic in a pure, dependency-free service, so that it can be unit-tested without database, Smarty or filesystem.
 38. As a developer, I want placeholder assets shipped with phase 1, so that the feature is testable before real art exists.
 39. As a developer, I want the view content served by its own AJAX page, so that it can later be opened from other places (planet list, etc.).
+40. As a player, I want buildings to look like dominant artificial megastructures that stand out from the planet, so that my infrastructure reads as monumental rather than blending into the terrain.
+41. As a player, I want space-based buildings (solar plant, nanite factory, shipyard, alliance depot) to orbit the planet, so that the view feels like a living star system.
+42. As a player, I want orbiting structures to disappear behind the planet and reappear, so that the orbit feels spatially real.
+43. As a player, I want all orbits to pause while I hover or tap an orbiting structure, so that I can read its tooltip and click it.
+44. As a player who prefers reduced motion, I want the orbits to stand still, so that the view does not distract me.
+45. As a player, I want a faint orbit line, so that orbiting structures read as being on an orbit rather than floating randomly.
+46. As a player, I want an unbuilt but available orbital building to show a holographic outline in space, so that orbital construction sites look plausible.
+47. As a player, I want even tier 1 to be recognisably the same megastructure as tier 5, so that upgrades read as completing one structure.
 
 ## Implementation Decisions
 
@@ -63,13 +71,31 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 - **1.3 Modal-Integration.** Planetenbild in der Übersicht öffnet die Seite per Fancybox; Tooltips (vorhandene Tooltip-Lib), Touch-Verhalten, Klick-Navigation, Bau-Markierung, prozentuale Skalierung.
 - **1.4 Platzhalter-Assets + Styleguide.** Generierte Platzhalter (1 Kugel pro Biom, einfache Tier-Icons mit Nummer pro Slot, 1 Bauplatz-Marker) und das Asset-Styleguide-Dokument.
 
+**Phase 1b – Megastrukturen (Revision 2026-12-03, ersetzt die Darstellung aus 1.2–1.4):**
+
+- **1b.1 Service + Config.** Slot-Typen (Oberfläche/Orbit), Größe pro Tier, Neigung der Oberflächen-Slots, Bahnparameter der Orbit-Slots, Orbital-Bauplatz. Vollständig unit-getestet.
+- **1b.2 Szene.** Template, CSS und JS: größere Szene, kleinere Kugel, Oberflächen-Megastrukturen mit Neigung, animierte Orbits mit Verdeckung, Bahnlinie, Pause bei Hover/Tap, reduzierte Bewegung.
+- **1b.3 Platzhalter + Styleguide.** Neue Platzhalter (512 px, je eine Silhouette für Oberfläche und Orbit, Orbital-Marker), überarbeiteter Styleguide mit Megastruktur-Prompts. Die finalen Bilder werden extern erzeugt und ohne Code-Änderung eingespielt.
+
+Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-2d-layers-with-animated-orbits.md`.
+
 **Phase 2 – Erweiterungen (außerhalb dieses Specs, siehe Out of Scope):** Mondansicht, schwebende Plattformen für Gas, Basiskugeln ersetzen die alten JPGs, Wolken-Animation, echte KI-Assets ersetzen Platzhalter (laufend, kein Code nötig).
 
 ### Darstellung
 
-- Statische Kugel, keine Rotation, kein WebGL. Gestapelte, absolut positionierte Bild-Ebenen per CSS in einem quadratischen Container.
-- Darstellungsgröße 600×600 px, maximal 90 vw; alle Positionen in Prozent, damit die Szene proportional skaliert.
-- Assets werden in 1200×1200 (Kugel) bzw. passend skaliert (Overlays) erzeugt und als WebP ausgeliefert.
+- Statische Kugel, keine Rotation, kein WebGL. Gestapelte, absolut positionierte Bild-Ebenen per CSS in einem quadratischen Container. Nur die Orbit-Megastrukturen bewegen sich.
+- Darstellungsgröße 760×760 px, maximal 90 vw und 90 vh; alle Positionen und Größen in Prozent, damit die Szene proportional skaliert.
+- Die Kugel ist zentriert und füllt ca. 70 % der Szene; der Rand gehört dem Orbit.
+- Assets: Kugeln 1200×1200, Megastrukturen und Bauplatz-Marker 512×512, alle als WebP mit Alphakanal.
+
+### Megastrukturen: Bildsprache
+
+- Kein Geländesockel. Megastrukturen stehen auf künstlichen Fundamenten (Metallplattform, Hex-Fundament) oder schweben im Orbit.
+- Harte, künstliche Silhouette: Metall, klare Kanten, hoher Hell-Dunkel-Kontrast unabhängig vom Biom.
+- Leuchtakzente (Fenster, Positionslichter, Energieadern), die auf jeder Kugel herausstechen.
+- Oberflächen-Megastrukturen haben einen eingebackenen Kontaktschatten auf dem Planeten. Orbit-Megastrukturen werfen keinen Schatten.
+- Schon Tier 1 ist erkennbar derselbe Großbau wie Tier 5: T1 = Kern/Gerüst, T5 = vollendet und leuchtend.
+- Die Basiskugeln bleiben unverändert.
 - Assets sind themeunabhängig und liegen an einem gemeinsamen Ort unterhalb der Ressourcen, nicht in den Theme-Ordnern.
 
 ### Biome und Modelle
@@ -83,15 +109,27 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 
 ### Gebäude, Slots und Tiers
 
-- Alle 16 Planetengebäude erhalten einen Slot: Metallmine (1), Kristallmine (2), Deuteriumsynthetisierer (3), Solarkraftwerk (4), Universität (6), Fusionskraftwerk (12), Roboterfabrik (14), Nanitenfabrik (15), Werft (21), Metall-/Kristall-/Deuteriumspeicher (22–24), Forschungslabor (31), Terraformer (33), Allianzdepot (34), Raketensilo (44).
-- Ein globales Slot-Layout für alle Biome und Modelle: Config-Map Gebäude-ID → (x %, y %). Der z-Index wird aus y abgeleitet (weiter unten = weiter vorne).
-- Overlays werden pro Slot generiert (Perspektive/Stauchung am Kugelrand ist eingebacken) und gelten für alle Biome/Modelle. Basiskugeln werden so erzeugt, dass Slot-Bereiche ruhiges Gelände sind.
-- Ein neutraler Gebäudestil für alle Biome, auch für Gas.
+- Alle 16 Planetengebäude erhalten genau einen Slot, entweder einen Oberflächen-Slot oder einen Orbit-Slot:
+  - **Oberfläche (12):** Metallmine (1), Kristallmine (2), Deuteriumsynthetisierer (3), Universität (6), Fusionskraftwerk (12), Roboterfabrik (14), Metall-/Kristall-/Deuteriumspeicher (22–24), Forschungslabor (31), Terraformer (33), Raketensilo (44).
+  - **Orbit (4):** Solarkraftwerk (4, als Orbital-Solarsegel) und Nanitenfabrik (15) auf der inneren Bahn; Werft (21) und Allianzdepot (34) auf der äußeren Bahn.
+- Ein globales Slot-Layout für alle Biome und Modelle in der Config.
+- **Oberflächen-Slots:** Gebäude-ID → (x %, y %) innerhalb der Kugel. Der z-Index wird aus y abgeleitet (weiter unten = weiter vorne). Die Neigung wird aus der Position relativ zur Kugelmitte berechnet und gedämpft (Faktor ~0,5 des echten Winkels, konfigurierbar). Megastrukturen dürfen über die Kugelsilhouette hinausragen.
+- **Orbit-Slots:** Gebäude-ID → (Bahn, Phasenversatz). Bahnen haben Radius (in % der Szene), Umlaufzeit (innen ~50 s, außen ~75 s) und liegen in einer gemeinsamen Bahnebene, deren Ellipse passend zum Kamerawinkel gestaucht ist (Höhe ≈ 0,35–0,4 × Breite).
+- **Größe pro Tier:** gerenderte Breite in % der Szene, konfigurierbar (Standard z. B. T1 12 % … T5 22 %). Überlappung ist erlaubt, der z-Index regelt sie.
+- Megastrukturen gelten für alle Biome/Modelle; ein neutraler Stil für alle Biome, auch für Gas. Basiskugeln werden so erzeugt, dass Slot-Bereiche ruhiges Gelände sind.
 - 5 Tiers pro Gebäude. Standard-Schwellen: Tier 1 ab Stufe 1, Tier 2 ab 5, Tier 3 ab 10, Tier 4 ab 15, Tier 5 ab 20. Schwellen pro Gebäude überschreibbar; Universität, Nanitenfabrik und Terraformer bekommen niedrigere Schwellen.
 - Stufe 0:
-  - Voraussetzungen erfüllt → gemeinsamer Bauplatz-Marker (ein Asset für alle Slots).
+  - Voraussetzungen erfüllt → Bauplatz: ein gemeinsamer Marker für Oberflächen-Slots (Gerüst) und ein eigener Orbital-Marker für Orbit-Slots (holografischer Umriss).
   - Voraussetzungen nicht erfüllt → Slot leer.
-- Asset-Namenskonvention: `{gebaeude_id}_t{tier}.webp`; Kugeln `{biom}_{modell}.webp`; Bauplatz-Marker ein fester Name.
+- Asset-Namenskonvention: `{gebaeude_id}_t{tier}.webp`; Kugeln `{biom}_{modell}.webp`; Bauplatz-Marker und Orbital-Marker je ein fester Name.
+
+### Orbit-Animation
+
+- Orbit-Megastrukturen bewegen sich kontinuierlich auf ihrer Bahn. Die Startphase ergibt sich aus der Uhrzeit (Phasenversatz + Zeit / Umlaufzeit), sodass die Stationen beim nächsten Öffnen woanders stehen.
+- Hinter der Kugel werden sie von ihr verdeckt (z-Index unter der Kugel), sind dort nicht klickbar und werden leicht kleiner und dunkler dargestellt; vorne liegen sie über der Kugel und den Oberflächen-Megastrukturen.
+- Eine dünne, halbtransparente Bahnlinie pro Bahn; der hintere Teil wird von der Kugel verdeckt.
+- Hover über eine Orbit-Megastruktur pausiert **alle** Bahnen, bis die Maus die Szene verlässt. Touch: Der erste Tap pausiert und zeigt den Tooltip, der zweite navigiert.
+- `prefers-reduced-motion`: Bahnen stehen still an ihrer Phasenposition.
 
 ### Fallback bei fehlenden Assets
 
@@ -111,7 +149,9 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
   - Config (Slots, Schwellen, Modelle pro Biom)
 - Ausgabe (View-Model):
   - Basiskugel: Biom, Modell, Bild
-  - Liste der Ebenen, je: Gebäude-ID, Bild (oder keins), x %, y %, z-Index, Stufe, Tier, `underConstruction`, `constructionSite`
+  - Liste der Ebenen, je: Gebäude-ID, Slot-Typ (Oberfläche/Orbit), Bild (oder keins), Größe in %, Stufe, Tier, `underConstruction`, `constructionSite`
+    - Oberfläche zusätzlich: x %, y %, z-Index, Neigung
+    - Orbit zusätzlich: Bahnradius, Stauchung, Umlaufzeit, Phasenversatz
 - Kein Wissen über Templates oder HTML.
 
 ### Modul: AJAX-Seite `planetview`
@@ -127,6 +167,7 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 - Das bestehende Planetenbild in der Übersicht wird klickbar und öffnet die AJAX-Seite per Fancybox (bereits eingebunden). Das Bild selbst bleibt unverändert.
 - Tooltips über die vorhandene Tooltip-Bibliothek; Touch: erster Tap zeigt Tooltip, zweiter navigiert.
 - „Im Bau“ wird per CSS-Klasse auf der Ebene dargestellt (z. B. Puls/Rahmen), kein eigenes Asset nötig.
+- Die Orbit-Animation (Position, Verdeckung, Tiefenwirkung, Pause) läuft clientseitig in JS auf Basis der Bahnparameter aus dem View-Model.
 - Neue Sprachschlüssel für Modal-Titel und Tooltip-Format in allen vorhandenen Sprachen (mindestens de/en, übrige mit englischem Fallback).
 
 ### Abhängigkeiten
@@ -142,8 +183,11 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
   - Fallback: fehlendes Tier → nächstniedrigeres vorhandenes; keins vorhanden → leer; fehlende Kugel → Modell 0 → generischer Platzhalter.
   - Stufe 0 mit/ohne erfüllte Voraussetzungen → Bauplatz bzw. leer.
   - Gebäude in der Bauschleife → `underConstruction`, auch bei Stufe 0 (erstes Bauen).
-  - z-Index-Ordnung folgt der y-Position.
-- Nicht automatisiert getestet (manuelle Prüfung): AJAX-Seite inkl. Zugriffsprüfung, Template, Modal, Tooltips, Touch, Skalierung.
+  - z-Index-Ordnung folgt der y-Position (Oberflächen-Slots).
+  - Slot-Typ und Bahnparameter je Gebäude gemäß Config; Orbit-Slots bekommen bei Stufe 0 mit erfüllten Voraussetzungen den Orbital-Marker.
+  - Größe pro Tier gemäß Config, inklusive Fallback-Tier (Größe folgt dem tatsächlich verwendeten Bild).
+  - Neigung: Slot in Kugelmitte → 0, Slots links/rechts der Mitte → entgegengesetztes Vorzeichen, gedämpft gemäß Config.
+- Nicht automatisiert getestet (manuelle Prüfung): AJAX-Seite inkl. Zugriffsprüfung, Template, Modal, Tooltips, Touch, Skalierung, Orbit-Animation, Verdeckung, Pause, reduzierte Bewegung.
 - Prior Art: Im Repo gibt es keine nutzbare PHP-Testinfrastruktur (nur ein PhantomJS-Stub). Die PHPUnit-Einrichtung ist Teil von Slice 1.1 und setzt das Muster für künftige Tests.
 
 ## Out of Scope
@@ -151,7 +195,9 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 - Mondansicht (Mondbasis, Phalanx, Sprungtor) – Phase 2.
 - Biom-spezifische Gebäudestile, z. B. schwebende Plattformen auf Gasplaneten – Phase 2.
 - Ersetzen der alten Planeten-JPGs in Übersicht, Planetenliste, Galaxie und Planetenauswahl – Phase 2.
-- Animationen (Wolken, Rotationsillusion, rauchende Schlote) – Phase 2.
+- Animationen außer der Orbit-Bewegung (Wolken, Rotationsillusion, rauchende Schlote) – Phase 2.
+- Schattenwurf von Orbit-Megastrukturen auf die Kugel.
+- Überarbeitung der Basiskugeln (z. B. Nachtseite mit Stadtlichtern).
 - Drehbarer 3D-Globus / WebGL.
 - Zoom und Pan.
 - Ansicht fremder Planeten (würde Spionage ersetzen).
@@ -161,7 +207,7 @@ Ein Klick auf das Planetenbild in der Übersicht öffnet ein Modal mit einer gro
 
 ## Further Notes
 
-- Asset-Volumen Phase 1 (final): 7 Biome × 2–3 Kugeln (14–21) + 16 Gebäude × 5 Tiers (80) + 1 Bauplatz-Marker.
+- Asset-Volumen (final): 7 Biome × 2–3 Kugeln (14–21) + 16 Megastrukturen × 5 Tiers (80) + Bauplatz-Marker + Orbital-Marker. Die Megastrukturen aus Phase 1 werden komplett neu erzeugt (extern); Code liefert Platzhalter, Styleguide und Prompts.
 - Der Styleguide für Assets ist Teil von Slice 1.4 und enthält: feste Lichtrichtung (oben links), Kamerawinkel, Prompt-Vorlagen, Slot-Schablone (PNG mit markierten Slot-Positionen) und Namenskonvention.
 - Die Universität ist sehr teuer und erreicht praktisch nur Stufe 1–3; ihre Schwellen sollen entsprechend niedrig sein, damit Fortschritt sichtbar bleibt. Gleiches gilt abgeschwächt für Nanitenfabrik und Terraformer.
 - Biomnamen folgen der bestehenden (deutschen, teils historisch geschriebenen) Konvention im Code, z. B. `dschjungel`, damit die Ableitung aus dem gespeicherten Bildnamen ohne Mapping-Tabelle funktioniert.
