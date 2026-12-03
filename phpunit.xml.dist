@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	xsi:noNamespaceSchemaLocation="tests/vendor/phpunit/phpunit/phpunit.xsd"
 	bootstrap="tests/php/bootstrap.php"
 	colors="true"
-	cacheDirectory=".phpunit.cache">
+	cacheResultFile="tests/.phpunit.result.cache">
 	<testsuites>
 		<testsuite name="unit">
 			<directory>tests/php</directory>

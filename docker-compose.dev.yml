@@ -1,0 +1,33 @@
+# Local development only. Official images: php (built in tools/dev/Dockerfile) and mariadb.
+services:
+  web:
+    build: tools/dev
+    container_name: steemnova-dev-web
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/var/www/html
+    ports:
+      - "127.0.0.1:8000:80"
+
+  db:
+    image: mariadb:11.4
+    container_name: steemnova-dev-db
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: steemnova
+      MARIADB_USER: steemnova
+      MARIADB_PASSWORD: steemnova
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - steemnova-dev-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  steemnova-dev-db:

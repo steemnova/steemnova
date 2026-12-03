@@ -1,0 +1,13 @@
+{
+    "name": "2moons/tests",
+    "description": "Test tooling, kept separate so the game never autoloads it.",
+    "type": "project",
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "config": {
+        "platform": {
+            "php": "7.3.33"
+        }
+    }
+}

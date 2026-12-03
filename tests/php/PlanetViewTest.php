@@ -1,6 +1,5 @@
 <?php
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class PlanetViewTest extends TestCase
@@ -76,7 +75,7 @@ class PlanetViewTest extends TestCase
 		);
 	}
 
-	#[DataProvider('imageNames')]
+	/** @dataProvider imageNames */
 	public function testDerivesBiomeAndModelFromImageName($imageName, $biome, $model)
 	{
 		$sphere	= $this->build($imageName)['sphere'];
@@ -98,7 +97,7 @@ class PlanetViewTest extends TestCase
 		);
 	}
 
-	#[DataProvider('invalidImageNames')]
+	/** @dataProvider invalidImageNames */
 	public function testFallsBackToNormaltempModelZeroForInvalidImageName($imageName)
 	{
 		$sphere	= $this->build($imageName)['sphere'];
@@ -148,7 +147,7 @@ class PlanetViewTest extends TestCase
 		);
 	}
 
-	#[DataProvider('defaultTiers')]
+	/** @dataProvider defaultTiers */
 	public function testMapsLevelToTierWithDefaultThresholds($level, $tier)
 	{
 		$layer	= $this->layer($this->build('trockenplanet01', array(1 => $level), array(), array(), $this->allTierAssets()), 1);
@@ -163,7 +162,7 @@ class PlanetViewTest extends TestCase
 		return array(array(1, 1), array(2, 2), array(3, 3), array(4, 4), array(5, 5), array(20, 5));
 	}
 
-	#[DataProvider('overrideTiers')]
+	/** @dataProvider overrideTiers */
 	public function testMapsLevelToTierWithBuildingSpecificThresholds($level, $tier)
 	{
 		$layer	= $this->layer($this->build('trockenplanet01', array(6 => $level), array(), array(), $this->allTierAssets()), 6);

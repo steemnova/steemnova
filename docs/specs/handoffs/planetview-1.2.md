@@ -30,7 +30,7 @@ Nutze den Skill `mattpocock-skills:tdd`. Die Seite selbst ist laut Spec nicht au
 
 ## Abnahmekriterien
 
-- `vendor/bin/phpunit` grün.
+- `tests/vendor/bin/phpunit` grün.
 - `php -l` auf allen neuen/geänderten PHP-Dateien fehlerfrei.
 - Die Übersicht ist noch nicht verändert (das macht 1.3).
 
@@ -42,7 +42,7 @@ Fülle „Status von Slice 1.2“ in `docs/specs/handoffs/planetview-1.3.md` aus
 
 ## Status von Slice 1.1
 
-**Erledigt, `vendor/bin/phpunit` grün (54 Tests, 176 Assertions).** Nichts committet.
+**Erledigt, `tests/vendor/bin/phpunit` grün (54 Tests, 176 Assertions).** Nichts committet.
 
 Dateien:
 - `includes/classes/PlanetView.class.php` – Service (keine DB/Smarty/FS, kein Bootstrap nötig).
@@ -67,7 +67,7 @@ $view = $service->build($imageName, array $levels /* id => level */, array $queu
 
 Config-Format: `slots` (id => `['x'=>%, 'y'=>%]`, Platzhalterwerte), `tierThresholds` `[1,5,10,15,20]`, `tierOverrides` (6: `[1,2,3,5,8]`, 15/33: `[1,2,4,6,10]`), `modelsPerBiome` (2–3 je Biom).
 
-Test-Kommando: `vendor/bin/phpunit` (vorher `composer install`).
+Test-Kommando: `tests/vendor/bin/phpunit` (vorher `cd tests && composer install`).
 
 Abweichungen/Entscheidungen:
 - Bauplatz auch bei Stufe 0 **in der Bauschleife**, selbst wenn das Gebäude nicht in `accessibleElementIds` steht (`constructionSite = level==0 && (queued || accessible)`).

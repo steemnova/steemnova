@@ -27,7 +27,7 @@ Nutze den Skill `mattpocock-skills:tdd` (Skill-Tool) und arbeite strikt red-gree
 
 ## Abnahmekriterien
 
-- `vendor/bin/phpunit` läuft grün.
+- `tests/vendor/bin/phpunit` läuft grün.
 - Keine Änderung an Spiellogik, DB-Schema oder bestehenden Templates.
 
 ## Übergabe an Slice 1.2

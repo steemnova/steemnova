@@ -24,7 +24,7 @@ Nutze den Skill `mattpocock-skills:tdd`, wo sinnvoll (z. B. ein Test, dass für 
 ## Abnahmekriterien
 
 - Alle erwarteten Assets existieren und werden vom Service gefunden (Test).
-- `vendor/bin/phpunit` grün.
+- `tests/vendor/bin/phpunit` grün.
 
 ## Abschluss
 
@@ -34,7 +34,7 @@ Schreibe `docs/specs/handoffs/planetview-status.md` mit dem Gesamtstatus von Pha
 
 ## Status von Slice 1.3
 
-**Erledigt, `vendor/bin/phpunit` grün (59 Tests, 190 Assertions – unverändert, 1.3 hat keine neue PHP-Logik).** `php -l` sauber, `overview.js` per `node` syntaxgeprüft. Nichts committet.
+**Erledigt, `tests/vendor/bin/phpunit` grün (59 Tests, 190 Assertions – unverändert, 1.3 hat keine neue PHP-Logik).** `php -l` sauber, `overview.js` per `node` syntaxgeprüft. Nichts committet.
 
 Geänderte Dateien:
 - `styles/templates/game/page.overview.default.tpl` – nur bei `$planet_type == 1` wird das Planetenbild in `<a href="game.php?page=planetview&amp;ajax=1" class="planetview-open" data-title="…">` gewickelt; Bild selbst, Mond-Block und Rest unverändert.

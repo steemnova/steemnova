@@ -51,7 +51,7 @@ Bauplatz-Marker:
 php tools/generate-planetview-placeholders.php
 ```
 
-Erzeugt alle Kugeln, Overlays, Marker, die generische Kugel und die Slot-Schablone (überschreibt vorhandene Dateien!) und leert den Asset-Katalog-Cache. Benötigt PHP-GD mit WebP-Support. Abdeckung prüft `tests/php/PlanetViewAssetsTest.php` (`vendor/bin/phpunit`).
+Erzeugt alle Kugeln, Overlays, Marker, die generische Kugel und die Slot-Schablone (überschreibt vorhandene Dateien!) und leert den Asset-Katalog-Cache. Benötigt PHP-GD mit WebP-Support. Abdeckung prüft `tests/php/PlanetViewAssetsTest.php` (`tests/vendor/bin/phpunit`).
 
 ## Fallback-Verhalten
 

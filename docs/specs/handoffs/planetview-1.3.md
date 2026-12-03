@@ -27,7 +27,7 @@ Nutze den Skill `mattpocock-skills:tdd` dort, wo testbare Logik entsteht; UI-Ver
 
 ## Abnahmekriterien
 
-- `vendor/bin/phpunit` grün, `php -l` sauber.
+- `tests/vendor/bin/phpunit` grün, `php -l` sauber.
 - Moon- und sonstige Übersichtselemente unverändert.
 
 ## Übergabe an Slice 1.4
@@ -38,7 +38,7 @@ Fülle „Status von Slice 1.3“ in `docs/specs/handoffs/planetview-1.4.md` aus
 
 ## Status von Slice 1.2
 
-**Erledigt, `vendor/bin/phpunit` grün (59 Tests, 190 Assertions).** `php -l` sauber auf allen neuen/geänderten PHP-Dateien. Nichts committet, Übersicht unverändert.
+**Erledigt, `tests/vendor/bin/phpunit` grün (59 Tests, 190 Assertions).** `php -l` sauber auf allen neuen/geänderten PHP-Dateien. Nichts committet, Übersicht unverändert.
 
 Dateien:
 - `includes/pages/game/ShowPlanetviewPage.class.php` – Page (AJAX-Window, Konstanten `ASSET_DIRECTORY = 'styles/resource/images/planetview'`, `CACHE_KEY = 'planetviewAssets'`). Lädt die PlanetView-Klassen per `require_once`. Keine Registrierung nötig (`game.php` löst `page=planetview` → `ShowPlanetviewPage` automatisch auf).
