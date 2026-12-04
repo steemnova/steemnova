@@ -21,8 +21,6 @@ class PlanetView
 {
 	const FALLBACK_BIOME	= 'normaltemp';
 	const GENERIC_SPHERE	= 'sphere_generic.webp';
-	const CONSTRUCTION_SITE	= 'construction_site.webp';
-	const ORBITAL_CONSTRUCTION_SITE	= 'orbital_construction_site.webp';
 	const SLOT_SURFACE		= 'surface';
 	const SLOT_ORBIT		= 'orbit';
 	const SPHERE_Z_INDEX	= 0;
@@ -41,36 +39,39 @@ class PlanetView
 		list($biome, $model)	= $this->parseImageName($imageName);
 
 		return array(
-			'scene'		=> array(
+			'scene'				=> array(
 				'sphereDiameter'	=> $this->config['scene']['sphereDiameter'],
 			),
-			'sphere'	=> array(
+			'sphere'			=> array(
 				'biome'	=> $biome,
 				'model'	=> $model,
 				'image'	=> $this->sphereImage($biome, $model),
 				'zIndex'	=> self::SPHERE_Z_INDEX,
 			),
-			'orbits'	=> $this->buildOrbits(),
-			'layers'	=> $this->buildLayers($levels, $queuedElementIds, $accessibleElementIds),
+			'categories'		=> $this->config['categories'],
+			'megastructures'	=> $this->buildMegastructures($levels, $queuedElementIds, $accessibleElementIds),
+			'network'			=> $this->buildNetwork($levels),
 		);
 	}
 
-	private function buildOrbits()
+	/**
+	 * Netzlinien: configured neighbour pairs whose both Stadtknoten are built (Stufe >= 1).
+	 */
+	private function buildNetwork(array $levels)
 	{
-		$orbits	= array();
-		foreach($this->config['orbits'] as $name => $orbit)
+		$network	= array();
+		foreach($this->config['network'] as $pair)
 		{
-			$orbits[]	= array(
-				'name'		=> $name,
-				'radius'	=> $orbit['radius'],
-				'squash'	=> $orbit['squash'],
-				'period'	=> $orbit['period'],
-			);
+			list($a, $b)	= $pair;
+			if(isset($levels[$a], $levels[$b]) && (int) $levels[$a] >= 1 && (int) $levels[$b] >= 1)
+			{
+				$network[]	= array($a, $b);
+			}
 		}
-		return $orbits;
+		return $network;
 	}
 
-	private function buildLayers(array $levels, array $queuedElementIds, array $accessibleElementIds)
+	private function buildMegastructures(array $levels, array $queuedElementIds, array $accessibleElementIds)
 	{
 		$queued		= array_flip(array_map('intval', $queuedElementIds));
 		$accessible	= array_flip(array_map('intval', $accessibleElementIds));
@@ -85,42 +86,25 @@ class PlanetView
 			$slots[$elementId]	= array(self::SLOT_ORBIT, $slot);
 		}
 
-		$layers	= array();
+		$megastructures	= array();
 		foreach($slots as $elementId => $typedSlot)
 		{
 			list($slotType, $slot)	= $typedSlot;
-			$sizes				= $this->config['sizes'][$slotType];
 			$level				= isset($levels[$elementId]) ? (int) $levels[$elementId] : 0;
-			$tier				= $this->tierFor($elementId, $level);
 			$underConstruction	= isset($queued[$elementId]);
 			$constructionSite	= $level === 0 && ($underConstruction || isset($accessible[$elementId]));
-			$size				= null;
 
-			if($constructionSite)
+			// Stufe 0 without prerequisites and not in the queue: no Megastruktur at all
+			if($level === 0 && !$constructionSite)
 			{
-				// Bauplatz: scaffold on a Oberflächen-Slot, holographic outline on a Orbit-Slot
-				$marker	= $slotType === self::SLOT_ORBIT ? self::ORBITAL_CONSTRUCTION_SITE : self::CONSTRUCTION_SITE;
-				$image	= $this->catalog->has($marker) ? $marker : null;
-				if($image !== null)
-				{
-					$size	= $sizes['site'];
-				}
-			}
-			else
-			{
-				// size follows the image actually used (fallback tier)
-				list($image, $imageTier)	= $this->tierImage($elementId, $tier);
-				if($image !== null)
-				{
-					$size	= $sizes['tiers'][$imageTier - 1];
-				}
+				continue;
 			}
 
-			$layer	= array(
+			$tier			= $this->tierFor($elementId, $level);
+			$megastructure	= array(
 				'elementId'			=> $elementId,
 				'slotType'			=> $slotType,
-				'image'				=> $image,
-				'size'				=> $size,
+				'category'			=> $slot['category'],
 				'level'				=> $level,
 				'tier'				=> $tier,
 				'underConstruction'	=> $underConstruction,
@@ -129,48 +113,48 @@ class PlanetView
 
 			if($slotType === self::SLOT_SURFACE)
 			{
-				$layer['x']			= $slot['x'];
-				$layer['y']			= $slot['y'];
-				$layer['zIndex']	= self::SPHERE_Z_INDEX + 1 + (int) round($slot['y'] * 10);
-				$layer['tilt']		= $this->tiltFor($slot['x']);
+				$megastructure	+= $this->stadtknoten($slot, $tier, $constructionSite);
 			}
 			else
 			{
-				$orbit				= $this->config['orbits'][$slot['orbit']];
-				$layer['orbit']		= $slot['orbit'];
-				$layer['radius']	= $orbit['radius'];
-				$layer['squash']	= $orbit['squash'];
-				$layer['period']	= $orbit['period'];
-				$layer['phase']		= $slot['phase'];
+				// Orbitalring: own ring per building; a Bauplatz ring carries no traffic
+				$megastructure	+= array(
+					'radius'	=> $slot['radius'],
+					'squash'	=> $slot['squash'],
+					'tilt'		=> $slot['tilt'],
+					'period'	=> $slot['period'],
+					'phase'		=> $slot['phase'],
+					'traffic'	=> $constructionSite ? 0 : $this->config['traffic'][$tier - 1],
+				);
 			}
 
-			$layers[]	= $layer;
+			$megastructures[]	= $megastructure;
 		}
-		return $layers;
+		return $megastructures;
 	}
 
 	/**
-	 * Tilt in degrees of a Megastruktur on a Oberflächen-Slot: real surface angle from the horizontal
-	 * offset to the sphere centre, damped. Negative = left of centre, positive = right.
+	 * Stadtknoten lying flat on the sphere, projected as an ellipse: the short axis points radially
+	 * away from the sphere centre and shrinks to squash = sqrt(1 - r^2), r = distance / sphere radius.
+	 * rotation = direction of the short axis in degrees, screen coordinates (y down):
+	 * 0 = right of centre, 90 = below, -90 = above, 180 = left (range -180..180, 0 in the centre).
 	 */
-	private function tiltFor($x)
+	private function stadtknoten(array $slot, $tier, $constructionSite)
 	{
+		$diameters	= $this->config['nodeDiameters'];
 		$radius		= $this->config['scene']['sphereDiameter'] / 2;
-		$offset		= max(-1, min(1, ($x - 50) / $radius));
-		return round(rad2deg(asin($offset)) * $this->config['scene']['tiltDamping'], 2);
-	}
+		$dx			= $slot['x'] - 50;
+		$dy			= $slot['y'] - 50;
+		$r			= min(1, sqrt($dx * $dx + $dy * $dy) / $radius);
 
-	private function tierImage($elementId, $tier)
-	{
-		for(; $tier > 0; $tier--)
-		{
-			$fileName	= $elementId.'_t'.$tier.'.webp';
-			if($this->catalog->has($fileName))
-			{
-				return array($fileName, $tier);
-			}
-		}
-		return array(null, 0);
+		return array(
+			'x'			=> $slot['x'],
+			'y'			=> $slot['y'],
+			'diameter'	=> $constructionSite ? $diameters['site'] : $diameters['tiers'][$tier - 1],
+			'squash'	=> round(sqrt(1 - $r * $r), 4),
+			'rotation'	=> ($dx == 0 && $dy == 0) ? 0.0 : round(rad2deg(atan2($dy, $dx)), 2),
+			'zIndex'	=> self::SPHERE_Z_INDEX + 1 + (int) round($slot['y'] * 10),
+		);
 	}
 
 	private function tierFor($elementId, $level)

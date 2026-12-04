@@ -48,57 +48,70 @@
 	height: auto;
 }
 
-/* Orbit lines: back half (upper arc) below the sphere, front half (lower arc) above it but below surface Megastrukturen. */
-.planetview-orbit-lines {
+/* Procedural SVG layers (drawn by overview.js, see page.planetview.default.tpl for the order). */
+.planetview-svg {
 	position: absolute;
 	top: 0;
 	left: 0;
 	width: 100%;
 	height: 100%;
-	pointer-events: none;
 	overflow: visible;
-}
-
-.planetview-orbit-lines path {
-	fill: none;
-	stroke: rgba(170, 210, 255, 0.35);
-	stroke-width: 1px;
-	vector-effect: non-scaling-stroke;
-}
-
-.planetview-orbit-lines-back { z-index: -2; }
-.planetview-orbit-lines-front { z-index: 1; }
-
-/* Square images; width = size per tier (inline). Surface: bottom centre on the slot, rotated by tilt (inline transform). */
-.planetview-layer {
-	position: absolute;
-	display: block;
-}
-
-.planetview-surface {
-	-webkit-transform-origin: 50% 100%;
-	transform-origin: 50% 100%;
-}
-
-/* Orbit: left/top/transform/z-index are set by overview.js; hidden until positioned. */
-.planetview-orbit {
-	left: 50%;
-	top: 50%;
-	visibility: hidden;
-}
-
-.planetview-orbit.planetview-orbit-ready {
-	visibility: visible;
-}
-
-.planetview-orbit.planetview-orbit-back {
 	pointer-events: none;
 }
 
-.planetview-layer img {
-	display: block;
-	width: 100%;
-	height: auto;
+.planetview-svg-back { z-index: -1; mix-blend-mode: screen; }
+.planetview-svg-city { z-index: 1; }
+/* Additive blending: the glow lightens whatever lies below, so it reads on bright (eis, wuesten) and dark biomes. */
+.planetview-svg-glow { z-index: 2; mix-blend-mode: screen; }
+.planetview-svg-hit { z-index: 3; }
+
+.planetview-svg-hit a {
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.planetview-hit {
+	fill: transparent;
+	stroke: none;
+	outline: none;
+}
+
+.planetview-hit-orbit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 3.5;
+	stroke-linecap: round;
+}
+
+.planetview-node,
+.planetview-ring,
+.planetview-city {
+	transition: opacity 0.15s, filter 0.15s;
+}
+
+/* Hover / first tap: brighter. Stadtknoten groups carry no SVG filter attribute (the glow sits on the parent),
+   Orbitalring groups do, so rings brighten via stroke opacity instead of a CSS filter. */
+.planetview-node.planetview-hover {
+	filter: brightness(1.7);
+}
+
+.planetview-ring.planetview-hover > * {
+	stroke-opacity: 1;
+}
+
+.planetview-city.planetview-hover {
+	filter: none;
+	opacity: 1;
+}
+
+/* Under construction: pulsing ring. */
+.planetview-pulse {
+	animation: planetview-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes planetview-pulse {
+	0%, 100% { opacity: 0.45; }
+	50% { opacity: 1; }
 }
 
 /* Global tooltip (#tooltip.tip, z-index 1000) must sit above the Fancybox modal (z-index 1101). */
@@ -106,43 +119,8 @@
 	z-index: 1110;
 }
 
-.planetview-layer:hover img,
-.planetview-layer:focus img,
-.planetview-tapped img {
-	filter: brightness(1.2);
-}
-
-/* Under construction: pulsing glow instead of a static outline. */
-.planetview-under-construction img {
-	outline: 2px dashed #ffcc00;
-	outline-offset: 2px;
-	animation: planetview-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes planetview-pulse {
-	0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 204, 0, 0)); outline-color: rgba(255, 204, 0, 0.4); }
-	50% { filter: drop-shadow(0 0 6px rgba(255, 204, 0, 0.9)); outline-color: rgba(255, 204, 0, 1); }
-}
-
-/* Construction site: translucent with a dashed ground ring as marker. */
-.planetview-construction-site img {
-	opacity: 0.8;
-}
-
-.planetview-surface.planetview-construction-site::after {
-	content: '';
-	position: absolute;
-	left: 10%;
-	right: 10%;
-	bottom: -4%;
-	height: 18%;
-	border: 2px dashed rgba(160, 220, 255, 0.8);
-	border-radius: 50%;
-	pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-	.planetview-under-construction img {
+	.planetview-pulse {
 		animation: none;
 	}
 }

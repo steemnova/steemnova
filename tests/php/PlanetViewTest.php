@@ -7,25 +7,20 @@ class PlanetViewTest extends TestCase
 	private function config(array $overrides = array())
 	{
 		return array_replace(array(
-			'scene'				=> array('sphereDiameter' => 70, 'tiltDamping' => 0.5),
+			'scene'				=> array('sphereDiameter' => 70),
+			'categories'		=> array('resources' => '#ffaa00', 'research' => '#00ddff', 'energy' => '#ffeeaa', 'production' => '#ff5522'),
 			'surfaceSlots'		=> array(
-				1	=> array('x' => 40, 'y' => 30),
-				2	=> array('x' => 60, 'y' => 70),
-				6	=> array('x' => 50, 'y' => 50),
-			),
-			'orbits'			=> array(
-				'inner'	=> array('radius' => 42, 'squash' => 0.4, 'period' => 50),
-				'outer'	=> array('radius' => 48, 'squash' => 0.4, 'period' => 75),
-				'spare'	=> array('radius' => 49, 'squash' => 0.4, 'period' => 90),
+				1	=> array('x' => 40, 'y' => 30, 'category' => 'resources'),
+				2	=> array('x' => 60, 'y' => 70, 'category' => 'resources'),
+				6	=> array('x' => 50, 'y' => 50, 'category' => 'research'),
 			),
 			'orbitSlots'		=> array(
-				4	=> array('orbit' => 'inner', 'phase' => 0.25),
-				21	=> array('orbit' => 'outer', 'phase' => 0.5),
+				4	=> array('category' => 'energy', 'radius' => 40, 'squash' => 0.38, 'tilt' => -6, 'period' => 50, 'phase' => 0.25),
+				21	=> array('category' => 'production', 'radius' => 46, 'squash' => 0.36, 'tilt' => 4, 'period' => 75, 'phase' => 0.5),
 			),
-			'sizes'				=> array(
-				'surface'	=> array('tiers' => array(10, 12, 14, 16, 18), 'site' => 11),
-				'orbit'		=> array('tiers' => array(20, 22, 24, 26, 28), 'site' => 21),
-			),
+			'network'			=> array(array(1, 6), array(6, 2), array(1, 2)),
+			'nodeDiameters'		=> array('tiers' => array(6, 9, 12, 16, 20), 'site' => 7),
+			'traffic'			=> array(1, 2, 3, 5, 8),
 			'tierThresholds'	=> array(1, 5, 10, 15, 20),
 			'tierOverrides'		=> array(6 => array(1, 2, 3, 4, 5)),
 			'modelsPerBiome'	=> array(
@@ -60,16 +55,21 @@ class PlanetViewTest extends TestCase
 		return $service->build($imageName, $levels, $queue, $accessible);
 	}
 
-	private function layer(array $view, $elementId)
+	private function megastructure(array $view, $elementId)
 	{
-		foreach($view['layers'] as $layer)
+		foreach($view['megastructures'] as $megastructure)
 		{
-			if($layer['elementId'] === $elementId)
+			if($megastructure['elementId'] === $elementId)
 			{
-				return $layer;
+				return $megastructure;
 			}
 		}
-		$this->fail('No layer for element '.$elementId);
+		$this->fail('No Megastruktur for element '.$elementId);
+	}
+
+	private function elementIds(array $view)
+	{
+		return array_map(function($megastructure) { return $megastructure['elementId']; }, $view['megastructures']);
 	}
 
 	public static function imageNames()
@@ -140,17 +140,45 @@ class PlanetViewTest extends TestCase
 		$this->assertNull($sphere['image']);
 	}
 
-	private function allTierAssets()
+	public function testUnbuiltBuildingWithoutPrerequisitesHasNoMegastructure()
 	{
-		$files	= array();
-		foreach(array(1, 2, 4, 6, 21) as $elementId)
-		{
-			for($tier = 1; $tier <= 5; $tier++)
-			{
-				$files[]	= $elementId.'_t'.$tier.'.webp';
-			}
-		}
-		return $files;
+		$view	= $this->build('trockenplanet01', array(1 => 0, 2 => 3));
+		$this->assertSame(array(2), $this->elementIds($view));
+	}
+
+	public function testUnbuiltAccessibleBuildingIsConstructionSite()
+	{
+		$site	= $this->megastructure($this->build('trockenplanet01', array(1 => 0), array(), array(1)), 1);
+		$this->assertSame(0, $site['level']);
+		$this->assertSame(0, $site['tier']);
+		$this->assertTrue($site['constructionSite']);
+		$this->assertFalse($site['underConstruction']);
+	}
+
+	public function testQueuedUnbuiltBuildingIsConstructionSiteUnderConstructionEvenWithoutPrerequisites()
+	{
+		$site	= $this->megastructure($this->build('trockenplanet01', array(), array(4), array()), 4);
+		$this->assertTrue($site['constructionSite']);
+		$this->assertTrue($site['underConstruction']);
+	}
+
+	public function testQueuedBuiltBuildingIsUnderConstruction()
+	{
+		$view	= $this->build('trockenplanet01', array(1 => 7, 2 => 7), array(1), array(1, 2));
+		$this->assertTrue($this->megastructure($view, 1)['underConstruction']);
+		$this->assertFalse($this->megastructure($view, 1)['constructionSite']);
+		$this->assertFalse($this->megastructure($view, 2)['underConstruction']);
+	}
+
+	public function testBuiltBuildingsOfBothSlotTypesAreMegastructures()
+	{
+		$view	= $this->build('trockenplanet01', array(1 => 1, 2 => 1, 6 => 1, 4 => 1, 21 => 1));
+		$this->assertEqualsCanonicalizing(array(1, 2, 4, 6, 21), $this->elementIds($view));
+	}
+
+	public function testViewCarriesSphereDiameter()
+	{
+		$this->assertEquals(70, $this->build('trockenplanet01')['scene']['sphereDiameter']);
 	}
 
 	public static function defaultTiers()
@@ -164,11 +192,10 @@ class PlanetViewTest extends TestCase
 	/** @dataProvider defaultTiers */
 	public function testMapsLevelToTierWithDefaultThresholds($level, $tier)
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => $level), array(), array(), $this->allTierAssets()), 1);
-		$this->assertSame($level, $layer['level']);
-		$this->assertSame($tier, $layer['tier']);
-		$this->assertSame('1_t'.$tier.'.webp', $layer['image']);
-		$this->assertFalse($layer['constructionSite']);
+		$megastructure	= $this->megastructure($this->build('trockenplanet01', array(1 => $level)), 1);
+		$this->assertSame($level, $megastructure['level']);
+		$this->assertSame($tier, $megastructure['tier']);
+		$this->assertFalse($megastructure['constructionSite']);
 	}
 
 	public static function overrideTiers()
@@ -179,235 +206,162 @@ class PlanetViewTest extends TestCase
 	/** @dataProvider overrideTiers */
 	public function testMapsLevelToTierWithBuildingSpecificThresholds($level, $tier)
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(6 => $level), array(), array(), $this->allTierAssets()), 6);
-		$this->assertSame($tier, $layer['tier']);
-		$this->assertSame('6_t'.$tier.'.webp', $layer['image']);
+		$this->assertSame($tier, $this->megastructure($this->build('trockenplanet01', array(6 => $level)), 6)['tier']);
 	}
 
-	public function testLayerCarriesSlotPosition()
+	public function testMegastructureCarriesSlotTypeAndCategoryFromConfig()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(2 => 3), array(), array(), $this->allTierAssets()), 2);
-		$this->assertEquals(60, $layer['x']);
-		$this->assertEquals(70, $layer['y']);
+		$view	= $this->build('trockenplanet01', array(1 => 1, 6 => 1, 4 => 1, 21 => 1));
+		$this->assertSame(array('surface', 'resources'), array($this->megastructure($view, 1)['slotType'], $this->megastructure($view, 1)['category']));
+		$this->assertSame(array('surface', 'research'), array($this->megastructure($view, 6)['slotType'], $this->megastructure($view, 6)['category']));
+		$this->assertSame(array('orbit', 'energy'), array($this->megastructure($view, 4)['slotType'], $this->megastructure($view, 4)['category']));
+		$this->assertSame(array('orbit', 'production'), array($this->megastructure($view, 21)['slotType'], $this->megastructure($view, 21)['category']));
 	}
 
-	public function testFallsBackToHighestAvailableLowerTierImage()
+	public function testViewCarriesCategoryColours()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 20), array(), array(), array('1_t1.webp', '1_t3.webp')), 1);
-		$this->assertSame(5, $layer['tier']);
-		$this->assertSame('1_t3.webp', $layer['image']);
+		$this->assertSame(
+			array('resources' => '#ffaa00', 'research' => '#00ddff', 'energy' => '#ffeeaa', 'production' => '#ff5522'),
+			$this->build('trockenplanet01')['categories']
+		);
 	}
 
-	public function testDoesNotUseHigherTierImageThanCalculated()
+	public static function nodeDiameters()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 5), array(), array(), array('1_t3.webp')), 1);
-		$this->assertNull($layer['image']);
+		return array(array(1, 6), array(5, 9), array(10, 12), array(15, 16), array(20, 20), array(255, 20));
 	}
 
-	public function testLayerImageIsNullWhenNoTierImageExists()
+	/** @dataProvider nodeDiameters */
+	public function testStadtknotenDiameterFollowsTier($level, $diameter)
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 12), array(), array(), array()), 1);
-		$this->assertSame(3, $layer['tier']);
-		$this->assertNull($layer['image']);
+		$this->assertEquals($diameter, $this->megastructure($this->build('trockenplanet01', array(1 => $level)), 1)['diameter']);
 	}
 
-	public function testUnbuiltAccessibleBuildingShowsConstructionSite()
+	public function testBauplatzStadtknotenUsesSiteDiameter()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 0), array(), array(1), array(PlanetView::CONSTRUCTION_SITE, '1_t1.webp')), 1);
-		$this->assertSame(0, $layer['level']);
-		$this->assertSame(0, $layer['tier']);
-		$this->assertTrue($layer['constructionSite']);
-		$this->assertSame(PlanetView::CONSTRUCTION_SITE, $layer['image']);
+		$this->assertEquals(7, $this->megastructure($this->build('trockenplanet01', array(), array(), array(1)), 1)['diameter']);
 	}
 
-	public function testUnbuiltInaccessibleBuildingIsEmpty()
+	public function testStadtknotenCarriesSlotPosition()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(), array(PlanetView::CONSTRUCTION_SITE, '1_t1.webp')), 1);
-		$this->assertSame(0, $layer['tier']);
-		$this->assertFalse($layer['constructionSite']);
-		$this->assertNull($layer['image']);
+		$node	= $this->megastructure($this->build('trockenplanet01', array(2 => 3)), 2);
+		$this->assertEquals(60, $node['x']);
+		$this->assertEquals(70, $node['y']);
 	}
 
-	public function testConstructionSiteImageIsNullWhenMarkerAssetIsMissing()
+	private function nodesAt(array $slots)
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(1), array()), 1);
-		$this->assertTrue($layer['constructionSite']);
-		$this->assertNull($layer['image']);
+		$config	= $this->config();
+		$config['surfaceSlots']	= $slots;
+		$service	= new PlanetView($config, new ArrayAssetCatalog(array()));
+		$levels		= array_fill_keys(array_keys($slots), 1);
+		$nodes		= array();
+		foreach($service->build('trockenplanet01', $levels, array(), array())['megastructures'] as $megastructure)
+		{
+			if($megastructure['slotType'] === 'surface')
+			{
+				$nodes[$megastructure['elementId']]	= $megastructure;
+			}
+		}
+		return $nodes;
 	}
 
-	public function testBuildingInQueueIsUnderConstruction()
+	public function testStadtknotenInSphereCentreIsNotSquashed()
 	{
-		$view	= $this->build('trockenplanet01', array(1 => 7, 2 => 7), array(1), array(1, 2), $this->allTierAssets());
-		$this->assertTrue($this->layer($view, 1)['underConstruction']);
-		$this->assertFalse($this->layer($view, 2)['underConstruction']);
+		$node	= $this->nodesAt(array(1 => array('x' => 50, 'y' => 50, 'category' => 'resources')))[1];
+		$this->assertEqualsWithDelta(1, $node['squash'], 0.0001);
+		$this->assertEqualsWithDelta(0, $node['rotation'], 0.0001);
 	}
 
-	public function testFirstBuildInQueueIsUnderConstructionOnConstructionSite()
+	public function testStadtknotenSquashShrinksWithDistanceToCentre()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(6), array(6), array(PlanetView::CONSTRUCTION_SITE)), 6);
-		$this->assertTrue($layer['underConstruction']);
-		$this->assertTrue($layer['constructionSite']);
-		$this->assertSame(PlanetView::CONSTRUCTION_SITE, $layer['image']);
+		// sphere radius 35: r = 0.6 -> sqrt(1 - 0.36) = 0.8; r = 0.8 -> 0.6
+		$nodes	= $this->nodesAt(array(
+			1	=> array('x' => 71, 'y' => 50, 'category' => 'resources'),
+			2	=> array('x' => 50, 'y' => 22, 'category' => 'resources'),
+		));
+		$this->assertEqualsWithDelta(0.8, $nodes[1]['squash'], 0.0001);
+		$this->assertEqualsWithDelta(0.6, $nodes[2]['squash'], 0.0001);
 	}
 
-	public function testFirstBuildInQueueShowsConstructionSiteEvenWithoutAccessibility()
+	public function testStadtknotenRotationPointsRadiallyAwayFromCentre()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(6), array(), array(PlanetView::CONSTRUCTION_SITE)), 6);
-		$this->assertTrue($layer['underConstruction']);
-		$this->assertTrue($layer['constructionSite']);
+		// degrees, screen coordinates (y down): 0 = right, 90 = below, -90 = above, 180 = left
+		$nodes	= $this->nodesAt(array(
+			1	=> array('x' => 70, 'y' => 50, 'category' => 'resources'),
+			2	=> array('x' => 50, 'y' => 70, 'category' => 'resources'),
+			3	=> array('x' => 50, 'y' => 30, 'category' => 'resources'),
+			6	=> array('x' => 30, 'y' => 50, 'category' => 'resources'),
+			12	=> array('x' => 60, 'y' => 40, 'category' => 'resources'),
+		));
+		$this->assertEqualsWithDelta(0, $nodes[1]['rotation'], 0.0001);
+		$this->assertEqualsWithDelta(90, $nodes[2]['rotation'], 0.0001);
+		$this->assertEqualsWithDelta(-90, $nodes[3]['rotation'], 0.0001);
+		$this->assertEqualsWithDelta(180, $nodes[6]['rotation'], 0.0001);
+		$this->assertEqualsWithDelta(-45, $nodes[12]['rotation'], 0.0001);
+	}
+
+	public function testStadtknotenOnTheSphereEdgeIsFullySquashed()
+	{
+		$node	= $this->nodesAt(array(1 => array('x' => 85, 'y' => 50, 'category' => 'resources')))[1];
+		$this->assertEqualsWithDelta(0, $node['squash'], 0.0001);
 	}
 
 	public function testZIndexFollowsYPosition()
 	{
-		$view	= $this->build('trockenplanet01', array(1 => 1, 2 => 1, 6 => 1), array(), array(), $this->allTierAssets());
-		$back	= $this->layer($view, 1)['zIndex'];
-		$middle	= $this->layer($view, 6)['zIndex'];
-		$front	= $this->layer($view, 2)['zIndex'];
+		$view	= $this->build('trockenplanet01', array(1 => 1, 2 => 1, 6 => 1));
+		$back	= $this->megastructure($view, 1)['zIndex'];
+		$middle	= $this->megastructure($view, 6)['zIndex'];
+		$front	= $this->megastructure($view, 2)['zIndex'];
 		$this->assertIsInt($back);
+		$this->assertGreaterThan($view['sphere']['zIndex'], $back);
 		$this->assertGreaterThan($back, $middle);
 		$this->assertGreaterThan($middle, $front);
 	}
 
-	public function testZIndexOfSphereIsBelowAllSurfaceLayers()
+	public function testOrbitalringCarriesRingParametersFromConfig()
 	{
-		$view	= $this->build('trockenplanet01', array(1 => 1), array(), array(), $this->allTierAssets());
-		foreach($view['layers'] as $layer)
-		{
-			if($layer['slotType'] !== 'surface')
-			{
-				continue;
-			}
-			$this->assertGreaterThan($view['sphere']['zIndex'], $layer['zIndex']);
-		}
+		$view	= $this->build('trockenplanet01', array(4 => 1, 21 => 1));
+		$inner	= $this->megastructure($view, 4);
+		$this->assertEquals(array(40, 0.38, -6, 50, 0.25), array($inner['radius'], $inner['squash'], $inner['tilt'], $inner['period'], $inner['phase']));
+		$outer	= $this->megastructure($view, 21);
+		$this->assertEquals(array(46, 0.36, 4, 75, 0.5), array($outer['radius'], $outer['squash'], $outer['tilt'], $outer['period'], $outer['phase']));
 	}
 
-	public function testSurfaceSlotLayerIsMarkedAsSurface()
+	public static function trafficPerTier()
 	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 1), array(), array(), $this->allTierAssets()), 1);
-		$this->assertSame('surface', $layer['slotType']);
+		return array(array(1, 1), array(5, 2), array(10, 3), array(15, 5), array(20, 8));
 	}
 
-	public function testOrbitSlotLayerCarriesOrbitParameters()
+	/** @dataProvider trafficPerTier */
+	public function testOrbitalringTrafficFollowsTier($level, $traffic)
 	{
-		$view	= $this->build('trockenplanet01', array(4 => 1, 21 => 1), array(), array(), $this->allTierAssets());
-		$inner	= $this->layer($view, 4);
-		$this->assertSame('orbit', $inner['slotType']);
-		$this->assertSame('inner', $inner['orbit']);
-		$this->assertEquals(42, $inner['radius']);
-		$this->assertEquals(0.4, $inner['squash']);
-		$this->assertEquals(50, $inner['period']);
-		$this->assertEquals(0.25, $inner['phase']);
-		$outer	= $this->layer($view, 21);
-		$this->assertSame('outer', $outer['orbit']);
-		$this->assertEquals(48, $outer['radius']);
-		$this->assertEquals(75, $outer['period']);
-		$this->assertEquals(0.5, $outer['phase']);
+		$this->assertSame($traffic, $this->megastructure($this->build('trockenplanet01', array(21 => $level)), 21)['traffic']);
 	}
 
-	public function testEveryConfiguredBuildingGetsExactlyOneLayer()
+	public function testBauplatzOrbitalringHasNoTraffic()
 	{
-		$ids	= array_map(function($layer) { return $layer['elementId']; }, $this->build('trockenplanet01')['layers']);
-		$this->assertEqualsCanonicalizing(array(1, 2, 4, 6, 21), $ids);
+		$site	= $this->megastructure($this->build('trockenplanet01', array(), array(), array(4)), 4);
+		$this->assertTrue($site['constructionSite']);
+		$this->assertSame(0, $site['traffic']);
+		$this->assertEquals(40, $site['radius']);
 	}
 
-	public function testViewListsAllOrbitsEvenWithoutBuildings()
+	public function testNetzlinienConnectOnlyBuiltNeighbours()
 	{
-		$orbits	= $this->build('trockenplanet01')['orbits'];
-		$this->assertSame(array('inner', 'outer', 'spare'), array_column($orbits, 'name'));
-		$this->assertEquals(90, $orbits[2]['period']);
-		$this->assertEquals(49, $orbits[2]['radius']);
-		$this->assertEquals(0.4, $orbits[2]['squash']);
+		$view	= $this->build('trockenplanet01', array(1 => 3, 6 => 1, 2 => 0), array(), array(2));
+		$this->assertSame(array(array(1, 6)), $view['network']);
 	}
 
-	public function testViewCarriesSphereDiameter()
+	public function testAllNetzlinienAppearWhenAllNeighboursAreBuilt()
 	{
-		$this->assertEquals(70, $this->build('trockenplanet01')['scene']['sphereDiameter']);
+		$view	= $this->build('trockenplanet01', array(1 => 1, 2 => 1, 6 => 1));
+		$this->assertEqualsCanonicalizing(array(array(1, 6), array(6, 2), array(1, 2)), $view['network']);
 	}
 
-	public static function tierSizes()
+	public function testBauplatzAndQueuedUnbuiltBuildingsCreateNoNetzlinie()
 	{
-		return array(array(1, 1, 10), array(5, 2, 12), array(20, 1, 18), array(1, 4, 20), array(20, 4, 28), array(10, 21, 24));
-	}
-
-	/** @dataProvider tierSizes */
-	public function testSizeFollowsTierPerSlotType($level, $elementId, $size)
-	{
-		$layer	= $this->layer($this->build('trockenplanet01', array($elementId => $level), array(), array(), $this->allTierAssets()), $elementId);
-		$this->assertEquals($size, $layer['size']);
-	}
-
-	public function testSizeFollowsFallbackTierImage()
-	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 20), array(), array(), array('1_t2.webp')), 1);
-		$this->assertSame(5, $layer['tier']);
-		$this->assertEquals(12, $layer['size']);
-	}
-
-	public function testSizeIsNullWithoutImage()
-	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(1 => 20), array(), array(), array()), 1);
-		$this->assertNull($layer['size']);
-	}
-
-	public function testConstructionSitesUseTheirOwnSize()
-	{
-		$view	= $this->build('trockenplanet01', array(), array(), array(1, 4), array(PlanetView::CONSTRUCTION_SITE, PlanetView::ORBITAL_CONSTRUCTION_SITE));
-		$this->assertEquals(11, $this->layer($view, 1)['size']);
-		$this->assertEquals(21, $this->layer($view, 4)['size']);
-	}
-
-	public function testUnbuiltAccessibleOrbitBuildingShowsOrbitalMarker()
-	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(4), array(PlanetView::CONSTRUCTION_SITE, PlanetView::ORBITAL_CONSTRUCTION_SITE)), 4);
-		$this->assertTrue($layer['constructionSite']);
-		$this->assertSame(PlanetView::ORBITAL_CONSTRUCTION_SITE, $layer['image']);
-	}
-
-	public function testOrbitalMarkerFallsBackToNoImageWhenMissing()
-	{
-		$layer	= $this->layer($this->build('trockenplanet01', array(), array(), array(4), array(PlanetView::CONSTRUCTION_SITE)), 4);
-		$this->assertTrue($layer['constructionSite']);
-		$this->assertNull($layer['image']);
-	}
-
-	private function tiltConfig(array $slots, $damping = 0.5)
-	{
-		$config	= $this->config();
-		$config['surfaceSlots']	= $slots;
-		$config['scene']['tiltDamping']	= $damping;
-		return new PlanetView($config, new ArrayAssetCatalog(array()));
-	}
-
-	private function tilts(PlanetView $service)
-	{
-		$tilts	= array();
-		foreach($service->build('trockenplanet01', array(), array(), array())['layers'] as $layer)
-		{
-			if($layer['slotType'] === 'surface')
-			{
-				$tilts[$layer['elementId']]	= $layer['tilt'];
-			}
-		}
-		return $tilts;
-	}
-
-	public function testSlotInSphereCentreIsNotTilted()
-	{
-		$tilts	= $this->tilts($this->tiltConfig(array(1 => array('x' => 50, 'y' => 40))));
-		$this->assertEquals(0, $tilts[1]);
-	}
-
-	public function testSlotsLeftAndRightOfCentreTiltInOppositeDirections()
-	{
-		$tilts	= $this->tilts($this->tiltConfig(array(1 => array('x' => 32.5, 'y' => 50), 2 => array('x' => 67.5, 'y' => 50))));
-		// half the sphere radius (35) off-centre: real angle asin(0.5) = 30 degrees, damped by 0.5
-		$this->assertEqualsWithDelta(-15, $tilts[1], 0.01);
-		$this->assertEqualsWithDelta(15, $tilts[2], 0.01);
-	}
-
-	public function testTiltDampingIsConfigurable()
-	{
-		$tilts	= $this->tilts($this->tiltConfig(array(2 => array('x' => 67.5, 'y' => 50)), 1.0));
-		$this->assertEqualsWithDelta(30, $tilts[2], 0.01);
+		$view	= $this->build('trockenplanet01', array(1 => 5), array(6), array(2, 6));
+		$this->assertSame(array(), $view['network']);
 	}
 }

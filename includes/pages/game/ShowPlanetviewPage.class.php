@@ -56,24 +56,30 @@ class ShowPlanetviewPage extends AbstractGamePage
 		$service	= new PlanetView($config, $catalog);
 		$view		= $service->build($input['imageName'], $input['levels'], $input['queuedElementIds'], $input['accessibleElementIds']);
 
-		$layers		= array();
-		foreach($view['layers'] as $layer)
+		$megastructures	= array();
+		foreach($view['megastructures'] as $megastructure)
 		{
-			if($layer['image'] === null)
-			{
-				continue;
-			}
-			$layer['name']	= $LNG['tech'][$layer['elementId']];
-			$layers[]		= $layer;
+			$megastructure['name']		= $LNG['tech'][$megastructure['elementId']];
+			$megastructure['tooltip']	= sprintf($LNG['pv_tooltip'], $megastructure['name'], $megastructure['level']);
+			$megastructures[]			= $megastructure;
 		}
 
 		$this->assign(array(
-			'planetName'	=> $planet['name'],
-			'assetPath'		=> self::ASSET_DIRECTORY.'/',
-			'scene'			=> $view['scene'],
-			'sphere'		=> $view['sphere'],
-			'orbits'		=> $view['orbits'],
-			'layers'		=> $layers,
+			'planetName'		=> $planet['name'],
+			'assetPath'			=> self::ASSET_DIRECTORY.'/',
+			'scene'				=> $view['scene'],
+			'sphere'			=> $view['sphere'],
+			'categories'		=> $view['categories'],
+			'megastructures'	=> $megastructures,
+			'network'			=> $view['network'],
+			// Scene data for the client-side SVG renderer (overview.js); json_encode is locale independent.
+			'sceneJson'			=> json_encode(array(
+				'sphereDiameter'	=> $view['scene']['sphereDiameter'],
+				'categories'		=> $view['categories'],
+				'megastructures'	=> $megastructures,
+				'network'			=> $view['network'],
+				'href'				=> 'game.php?page=buildings',
+			)),
 		));
 
 		$this->display('page.planetview.default.tpl');

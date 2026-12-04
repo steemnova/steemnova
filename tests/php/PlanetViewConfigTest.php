@@ -23,7 +23,30 @@ class PlanetViewConfigTest extends TestCase
 		$this->assertEqualsCanonicalizing(array(4, 15, 21, 34), array_keys($this->config()['orbitSlots']));
 	}
 
-	public function testSurfaceSlotsLieInsideTheCentredSphere()
+	public function testEveryBuildingHasAConfiguredCategoryWithColour()
+	{
+		$config	= $this->config();
+		$this->assertEqualsCanonicalizing(array('resources', 'energy', 'storage', 'production', 'research', 'military', 'alliance'), array_keys($config['categories']));
+		foreach($config['categories'] as $name => $colour)
+		{
+			$this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $colour, $name);
+		}
+		$expected	= array(
+			1 => 'resources', 2 => 'resources', 3 => 'resources',
+			4 => 'energy', 12 => 'energy',
+			22 => 'storage', 23 => 'storage', 24 => 'storage',
+			14 => 'production', 15 => 'production', 21 => 'production', 33 => 'production',
+			6 => 'research', 31 => 'research',
+			44 => 'military',
+			34 => 'alliance',
+		);
+		foreach($config['surfaceSlots'] + $config['orbitSlots'] as $elementId => $slot)
+		{
+			$this->assertSame($expected[$elementId], $slot['category'], 'Gebäude '.$elementId);
+		}
+	}
+
+	public function testStadtknotenLieInsideTheCentredSphere()
 	{
 		$config	= $this->config();
 		$radius	= $config['scene']['sphereDiameter'] / 2;
@@ -31,60 +54,64 @@ class PlanetViewConfigTest extends TestCase
 		foreach($config['surfaceSlots'] as $elementId => $slot)
 		{
 			$distance	= sqrt(pow($slot['x'] - 50, 2) + pow($slot['y'] - 50, 2));
-			$this->assertLessThan($radius, $distance, 'Slot '.$elementId.' lies outside the sphere');
+			$this->assertLessThan($radius, $distance, 'Stadtknoten '.$elementId.' lies outside the sphere');
 		}
 	}
 
-	public function testOrbitSlotsReferenceExistingOrbitsOutsideTheSphere()
+	public function testOrbitalringeLieOutsideTheSphereAndInsideTheScene()
 	{
 		$config	= $this->config();
-		foreach($config['orbitSlots'] as $elementId => $slot)
+		$tilts	= array();
+		foreach($config['orbitSlots'] as $elementId => $ring)
 		{
-			$this->assertArrayHasKey($slot['orbit'], $config['orbits'], 'Orbit-Slot '.$elementId);
-			$this->assertGreaterThanOrEqual(0, $slot['phase']);
-			$this->assertLessThan(1, $slot['phase']);
+			// a tilted ellipse stays within the circle of its major radius
+			$this->assertGreaterThan($config['scene']['sphereDiameter'] / 2, $ring['radius'], 'Orbitalring '.$elementId);
+			$this->assertLessThanOrEqual(48, $ring['radius'], 'Orbitalring '.$elementId.' (leaves room for stroke and glow)');
+			$this->assertGreaterThanOrEqual(0.35, $ring['squash'], 'Orbitalring '.$elementId);
+			$this->assertLessThanOrEqual(0.4, $ring['squash'], 'Orbitalring '.$elementId);
+			$this->assertLessThanOrEqual(15, abs($ring['tilt']), 'Orbitalring '.$elementId);
+			$this->assertGreaterThan(0, $ring['period'], 'Orbitalring '.$elementId);
+			$this->assertGreaterThanOrEqual(0, $ring['phase']);
+			$this->assertLessThan(1, $ring['phase']);
+			$tilts[]	= $ring['tilt'];
 		}
-		foreach($config['orbits'] as $name => $orbit)
-		{
-			$this->assertGreaterThan($config['scene']['sphereDiameter'] / 2, $orbit['radius'], $name);
-			$this->assertLessThanOrEqual(50, $orbit['radius'], $name);
-			$this->assertGreaterThan(0, $orbit['period'], $name);
-			$this->assertGreaterThanOrEqual(0.35, $orbit['squash'], $name);
-			$this->assertLessThanOrEqual(0.4, $orbit['squash'], $name);
-		}
+		$this->assertCount(count($tilts), array_unique($tilts), 'every Orbitalring has its own tilt');
 	}
 
-	public function testLargestMegastructuresStayInsideTheScene()
+	public function testNetzlinienConnectSurfaceBuildingsWithOneToThreeNeighbours()
 	{
-		// Square images; orbit images are centred on their orbit position,
-		// surface images stand with their bottom centre on the slot.
 		$config		= $this->config();
-		$orbitMax	= max(max($config['sizes']['orbit']['tiers']), $config['sizes']['orbit']['site']);
-		foreach($config['orbits'] as $name => $orbit)
+		$neighbours	= array_fill_keys(array_keys($config['surfaceSlots']), array());
+		foreach($config['network'] as $pair)
 		{
-			$this->assertLessThanOrEqual(50, $orbit['radius'] + $orbitMax / 2, 'Orbit '.$name.' exceeds the scene');
-			$this->assertLessThanOrEqual(50, $orbit['radius'] * $orbit['squash'] + $orbitMax / 2, 'Orbit '.$name.' exceeds the scene');
+			$this->assertCount(2, $pair);
+			list($a, $b)	= $pair;
+			$this->assertArrayHasKey($a, $config['surfaceSlots'], 'Netzlinie '.$a.'-'.$b);
+			$this->assertArrayHasKey($b, $config['surfaceSlots'], 'Netzlinie '.$a.'-'.$b);
+			$this->assertNotSame($a, $b);
+			$this->assertNotContains($b, $neighbours[$a], 'duplicate Netzlinie '.$a.'-'.$b);
+			$neighbours[$a][]	= $b;
+			$neighbours[$b][]	= $a;
 		}
-		$surfaceMax	= max(max($config['sizes']['surface']['tiers']), $config['sizes']['surface']['site']);
-		foreach($config['surfaceSlots'] as $elementId => $slot)
+		foreach($neighbours as $elementId => $list)
 		{
-			$this->assertGreaterThanOrEqual(0, $slot['x'] - $surfaceMax / 2, 'Slot '.$elementId);
-			$this->assertLessThanOrEqual(100, $slot['x'] + $surfaceMax / 2, 'Slot '.$elementId);
-			$this->assertGreaterThanOrEqual(0, $slot['y'] - $surfaceMax, 'Slot '.$elementId);
+			$this->assertGreaterThanOrEqual(1, count($list), 'Stadtknoten '.$elementId);
+			$this->assertLessThanOrEqual(3, count($list), 'Stadtknoten '.$elementId);
 		}
 	}
 
-	public function testSizesCoverFiveTiersAndConstructionSitePerSlotType()
+	public function testNodeDiametersAndTrafficGrowWithTheTier()
 	{
-		foreach(array('surface', 'orbit') as $slotType)
+		$config	= $this->config();
+		foreach(array($config['nodeDiameters']['tiers'], $config['traffic']) as $values)
 		{
-			$sizes	= $this->config()['sizes'][$slotType];
-			$this->assertCount(5, $sizes['tiers']);
-			$this->assertGreaterThan(0, $sizes['site']);
-			$sorted	= $sizes['tiers'];
+			$this->assertCount(5, $values);
+			$sorted	= $values;
 			sort($sorted);
-			$this->assertSame($sorted, $sizes['tiers'], $slotType.' sizes grow with the tier');
+			$this->assertSame($sorted, $values);
 		}
+		$this->assertGreaterThan(0, $config['nodeDiameters']['site']);
+		$this->assertGreaterThan(0, $config['traffic'][0]);
 	}
 
 	public function testUniversityNaniteFactoryAndTerraformerReachTopTierEarlier()
@@ -112,18 +139,18 @@ class PlanetViewConfigTest extends TestCase
 	{
 		$dir	= sys_get_temp_dir().'/planetview_'.uniqid();
 		mkdir($dir);
-		touch($dir.'/1_t1.webp');
+		touch($dir.'/eis_0.webp');
 		$catalog	= new DirectoryAssetCatalog($dir);
-		$this->assertTrue($catalog->has('1_t1.webp'));
-		$this->assertFalse($catalog->has('1_t2.webp'));
-		$this->assertSame(array('1_t1.webp'), $catalog->fileNames());
-		unlink($dir.'/1_t1.webp');
+		$this->assertTrue($catalog->has('eis_0.webp'));
+		$this->assertFalse($catalog->has('eis_1.webp'));
+		$this->assertSame(array('eis_0.webp'), $catalog->fileNames());
+		unlink($dir.'/eis_0.webp');
 		rmdir($dir);
 	}
 
 	public function testDirectoryCatalogIsEmptyForMissingDirectory()
 	{
 		$catalog	= new DirectoryAssetCatalog('/nonexistent/planetview');
-		$this->assertFalse($catalog->has('1_t1.webp'));
+		$this->assertFalse($catalog->has('eis_0.webp'));
 	}
 }
