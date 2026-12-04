@@ -254,6 +254,8 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
 
 ## Further Notes
 
+- Offene Punkte, Risiken und nicht Geprüftes: `docs/specs/planetview-open-points.md`.
+
 - Asset-Volumen (final): nur Kugeln – 7 Biome × 2–3 Modelle (14–21) + generische Kugel. Megastrukturen sind Code.
 - Der Styleguide `docs/planetview-assets.md` beschreibt die Kugel-Assets sowie das visuelle Vokabular der Megastrukturen (Farben, Tiers, Slot-Schablone).
 - Die Universität ist sehr teuer und erreicht praktisch nur Stufe 1–3; ihre Schwellen sollen entsprechend niedrig sein, damit Fortschritt sichtbar bleibt. Gleiches gilt abgeschwächt für Nanitenfabrik und Terraformer.
