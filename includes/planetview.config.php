@@ -105,7 +105,7 @@ return array(
 		'trocken'		=> 3,
 		'wuesten'		=> 2,
 		'dschjungel'	=> 3,
-		'normaltemp'	=> 3,
+		'normaltemp'	=> 2,
 		'wasser'		=> 3,
 		'eis'			=> 2,
 		'gas'			=> 2,
