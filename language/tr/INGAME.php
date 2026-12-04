@@ -1191,5 +1191,6 @@ $LNG['lo_continue']							= 'Beklemek istemiyorsaniz tiklayiniz';
 //----------------------------------------------------------------------------//
 // Planetview
 $LNG['pv_title']							= 'Planet view';
+$LNG['pv_title_built']						= 'Planet view: %s · Built-up %d %%';
 $LNG['pv_tooltip']							= '%s (Level %d)';
 $LNG['pv_not_available']					= 'The planet view is not available for this planet.';

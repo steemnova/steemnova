@@ -39,6 +39,17 @@
  * tierThresholds:       minimum level for tier 1..5.
  * tierOverrides:        element id => own thresholds for tier 1..5.
  * modelsPerBiome:       number of base sphere models per biome.
+ * urbanization:         Urbanisierung (Urbanisierungsgrad = fieldsUsed / fieldsMax, clamped 0..1):
+ *   exponent            Darstellungsstärke = Grad ^ exponent (0.5 = square-root curve).
+ *   maxNodes            number of Nebenknoten at Darstellungsstärke 1 (count = round(maxNodes * strength)).
+ *   coverage            fraction of the sphere radius Nebenknoten may occupy (keeps the atmosphere rim free).
+ *   natureSpots         number of deterministic nature patches that never get Nebenknoten.
+ *   natureRadius        radius of a nature patch as fraction of the sphere radius.
+ *   nodeSize            [min, max] Nebenknoten diameter in percent of the scene.
+ *   nodeBrightness      [min, max] Nebenknoten opacity 0..1 (before gasFactor).
+ *   lineLength          maximum length of a fine line (percent of the scene).
+ *   linesPerNode        lines from each Nebenknoten to its nearest neighbours.
+ *   gasFactor           gas giants: multiplier for Nebenknoten / line brightness (no tint).
  *
  * Asset names (spheres only): {biome}_{model}.webp, PlanetView::GENERIC_SPHERE.
  */
@@ -98,5 +109,17 @@ return array(
 		'wasser'		=> 3,
 		'eis'			=> 2,
 		'gas'			=> 2,
+	),
+	'urbanization'		=> array(
+		'exponent'			=> 0.5,
+		'maxNodes'			=> 180,
+		'coverage'			=> 0.96,
+		'natureSpots'		=> 5,
+		'natureRadius'		=> 0.12,
+		'nodeSize'			=> array(0.5, 1.6),
+		'nodeBrightness'	=> array(0.2, 0.6),
+		'lineLength'		=> 8,
+		'linesPerNode'		=> 2,
+		'gasFactor'			=> 0.5,
 	),
 );

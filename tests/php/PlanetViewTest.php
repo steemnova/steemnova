@@ -32,6 +32,10 @@ class PlanetViewTest extends TestCase
 				'eis'			=> 2,
 				'gas'			=> 3,
 			),
+			'urbanization'		=> array(
+				'exponent' => 0.5, 'maxNodes' => 40, 'coverage' => 0.95, 'natureSpots' => 3, 'natureRadius' => 0.13,
+				'nodeSize' => array(0.5, 1.4), 'nodeBrightness' => array(0.25, 0.7), 'lineLength' => 9, 'linesPerNode' => 2, 'gasFactor' => 0.5,
+			),
 		), $overrides);
 	}
 

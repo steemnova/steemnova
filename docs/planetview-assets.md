@@ -76,6 +76,19 @@ Stilreferenz: Coruscant (fein, „eingraviert“, warme Palette). Ziel: viele d�
 
 Bauplatz: gestrichelter Ring ohne Stadtfläche/Glow; im Bau: zusätzlicher pulsierender Ring (CSS `planetview-pulse` in `styles/resource/css/ingame/planetview.css`). Zufällige Details sind deterministisch pro Gebäude (`planetviewRandom(elementId)`).
 
+### Urbanisierung
+
+Vokabular (siehe `CONTEXT.md`): **Urbanisierungsgrad** (belegte ÷ maximale Felder), **Darstellungsstärke** (Grad^Exponent), **Nebenknoten** (kleine nicht interaktive Ringe), **Liniennetz** (feine gerade Linien), **Stadt-Tönung** (dunkle, bräunliche Abdunklung), **Lichterteppich** (feine amber-rote Lichtpunkte). Reihenfolge von unten: Tönung (Ebene `city`, normale Mischung) < Lichterteppich < Liniennetz < Nebenknoten (Ebene `glow`, `screen`) < Netzlinien < Stadtknoten. Gasriesen: ohne Tönung, Licht × 0,5.
+
+| Was | Wo | Ändern |
+|---|---|---|
+| Menge, Verteilung | Config `urbanization`: `exponent`, `maxNodes`, `coverage`, `natureSpots`, `natureRadius` | mehr Natur bei 100 %: `natureSpots`/`natureRadius` erhöhen |
+| Nebenknoten | Config `nodeSize`, `nodeBrightness`; Form in `drawUrbanization` (`overview.js`) | Helligkeit deutlich unter den Stadtknoten halten |
+| Liniennetz | Config `lineLength`, `linesPerNode`; Deckkraft `0,3 + 0,3 × Stärke` in `drawUrbanization` | |
+| Stadt-Tönung | `drawUrbanization`: Verlauf `#planetview-urban-spot` (#130a06 → transparent), Fleckradius `5,4 + 2 × Größe`, Gruppen-Deckkraft `min(0,95; 0,55 + 0,42 × Stärke)`, Randmaske `#planetview-urban-rim` (0,86–0,985 Kugelradius) | auf hellen Biomen (eis, wuesten) prüfen: zu wenig Deckkraft wirkt milchig-grau |
+| Lichterteppich | `drawUrbanization`: 14 + 26 × Helligkeit Punkte je Nebenknoten im Radius 5, Farbe `#ff6a2a`; Funkeln CSS `planetview-twinkle` | Funkeln ruhig halten |
+| Gas | Config `gasFactor` (Service) bzw. Faktor 0,5 im Client für Linien/Licht | |
+
 ### Slot-Schablone
 
 `docs/planetview-slot-template.png` (1200×1200 = 100 % Szene): generische Kugel bei 70 %, Stadtknoten-Slots als projizierte Ellipsen (gestrichelt T1, durchgezogen T5, Farbe der Kategorie), Netzlinien, Orbitalringe (gestrichelt = äußere Ringe) mit Radius. Nach Änderung von Slots, Durchmessern, Netz oder Ringen mit `--only=template` neu erzeugen und im Browser prüfen.

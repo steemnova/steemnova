@@ -119,8 +119,22 @@
 	z-index: 1110;
 }
 
+/* Lichterteppich: three speck paths twinkling slowly out of phase. */
+.planetview-twinkle {
+	animation: planetview-twinkle 5s ease-in-out infinite;
+}
+
+.planetview-twinkle-1 { animation-delay: -1.7s; }
+.planetview-twinkle-2 { animation-delay: -3.4s; }
+
+@keyframes planetview-twinkle {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.55; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.planetview-pulse {
+	.planetview-pulse,
+	.planetview-twinkle {
 		animation: none;
 	}
 }

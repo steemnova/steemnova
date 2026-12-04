@@ -64,4 +64,20 @@ class PlanetViewInputTest extends TestCase
 		$this->assertSame(array(2), $input['queuedElementIds']);
 		$this->assertSame(array(1, 2, 6, 99), $input['accessibleElementIds']);
 	}
+
+	public function testFromPlanetCollectsUrbanizationInputs()
+	{
+		$planet	= $this->planet(array('field_current' => '37'));
+		$input	= PlanetViewInput::fromPlanet($planet, $this->resource, array(1), function() { return true; }, 180);
+
+		$this->assertSame(array('planetId' => 7, 'fieldsUsed' => 37, 'fieldsMax' => 180), $input['urbanization']);
+	}
+
+	public function testUrbanizationInputsDefaultToZero()
+	{
+		$planet	= $this->planet();
+		$input	= PlanetViewInput::fromPlanet($planet, $this->resource, array(1), function() { return true; });
+
+		$this->assertSame(array('planetId' => 7, 'fieldsUsed' => 0, 'fieldsMax' => 0), $input['urbanization']);
+	}
 }

@@ -5,7 +5,7 @@
    back (-1: Orbitalring back halves + back traffic) < sphere (0) < city (1: dark city patches) < glow (2: rings, lines,
    front orbit halves, additive blending) < hit (3: invisible hit areas with tooltip and link). Numbers use %F (locale independent). *}
 {$sphereOffset = 50 - $scene.sphereDiameter / 2}
-<div class="planetview" data-title="{$LNG.pv_title|escape:'html'}: {$planetName|escape:'html'}">
+<div class="planetview" data-title="{$planetTitle|escape:'html'}">
 	<div class="planetview-scene" data-scene="{$sceneJson|escape:'html'}">
 		<svg class="planetview-svg planetview-svg-back" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
 		{if $sphere.image}

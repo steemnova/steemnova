@@ -67,9 +67,10 @@ class PlanetViewInput
 	 * @param array $resource element id => column name
 	 * @param int[] $elementIds buildings to collect
 	 * @param callable $isAccessible function(int $elementId): bool
-	 * @return array imageName, levels, queuedElementIds, accessibleElementIds
+	 * @param int $fieldsMax maximum fields of the planet (CalculateMaxPlanetFields, computed by the caller)
+	 * @return array imageName, levels, queuedElementIds, accessibleElementIds, urbanization (planetId, fieldsUsed, fieldsMax)
 	 */
-	public static function fromPlanet(array $planet, array $resource, array $elementIds, $isAccessible)
+	public static function fromPlanet(array $planet, array $resource, array $elementIds, $isAccessible, $fieldsMax = 0)
 	{
 		$levels		= array();
 		$accessible	= array();
@@ -88,6 +89,11 @@ class PlanetViewInput
 			'levels'				=> $levels,
 			'queuedElementIds'		=> self::queuedElementIds(isset($planet['b_building_id']) ? $planet['b_building_id'] : null),
 			'accessibleElementIds'	=> $accessible,
+			'urbanization'			=> array(
+				'planetId'		=> isset($planet['id']) ? (int) $planet['id'] : 0,
+				'fieldsUsed'	=> isset($planet['field_current']) ? (int) $planet['field_current'] : 0,
+				'fieldsMax'		=> (int) $fieldsMax,
+			),
 		);
 	}
 }

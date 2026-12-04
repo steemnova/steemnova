@@ -24,6 +24,7 @@ class PlanetView
 	const SLOT_SURFACE		= 'surface';
 	const SLOT_ORBIT		= 'orbit';
 	const SPHERE_Z_INDEX	= 0;
+	const GAS_BIOME			= 'gas';
 
 	private $config;
 	private $catalog;
@@ -34,7 +35,10 @@ class PlanetView
 		$this->catalog	= $catalog;
 	}
 
-	public function build($imageName, array $levels, array $queuedElementIds, array $accessibleElementIds)
+	/**
+	 * @param array $urbanization planetId, fieldsUsed, fieldsMax (maximum fields incl. Terraformer, computed by the caller)
+	 */
+	public function build($imageName, array $levels, array $queuedElementIds, array $accessibleElementIds, array $urbanization = array())
 	{
 		list($biome, $model)	= $this->parseImageName($imageName);
 
@@ -51,7 +55,173 @@ class PlanetView
 			'categories'		=> $this->config['categories'],
 			'megastructures'	=> $this->buildMegastructures($levels, $queuedElementIds, $accessibleElementIds),
 			'network'			=> $this->buildNetwork($levels),
+			'urbanization'		=> $this->buildUrbanization($urbanization, $biome, $levels),
 		);
+	}
+
+	/**
+	 * Urbanisierung. A fixed, seeded candidate set of Nebenknoten (independent of the Grad) is ordered by
+	 * distance to the nearest built Stadtknoten (plus jitter); the Darstellungsstärke selects a prefix of
+	 * that order. So the city grows outward from the Stadtknoten and a higher Grad keeps all lower-Grad nodes.
+	 */
+	private function buildUrbanization(array $input, $biome, array $levels)
+	{
+		$config	= $this->config['urbanization'];
+		$used	= isset($input['fieldsUsed']) ? (float) $input['fieldsUsed'] : 0.0;
+		$max	= isset($input['fieldsMax']) ? (float) $input['fieldsMax'] : 0.0;
+		$degree	= $max > 0 ? max(0.0, min(1.0, $used / $max)) : 0.0;
+
+		$strength	= $degree > 0 ? pow($degree, $config['exponent']) : 0.0;
+		$gas		= $biome === self::GAS_BIOME;
+
+		$seeds	= $this->builtStadtknotenPositions($levels);
+		$count	= (int) round($config['maxNodes'] * $strength);
+		$nodes	= $count > 0
+			? array_slice($this->nebenknotenCandidates($config, isset($input['planetId']) ? (int) $input['planetId'] : 0, $seeds), 0, $count)
+			: array();
+
+		$factor	= $gas ? $config['gasFactor'] : 1.0;
+		foreach($nodes as $index => $node)
+		{
+			$nodes[$index]['brightness']	= round($node['brightness'] * $factor, 3);
+		}
+
+		return array(
+			'degree'	=> $degree,
+			'strength'	=> $strength,
+			'gas'		=> $gas,
+			'tint'		=> !$gas,
+			'nodes'		=> $nodes,
+			'lines'		=> $this->urbanLines($nodes, $seeds, $config),
+		);
+	}
+
+	/**
+	 * @return array[] x, y of every built Stadtknoten (Stufe >= 1); the sphere centre if none is built
+	 */
+	private function builtStadtknotenPositions(array $levels)
+	{
+		$seeds	= array();
+		foreach($this->config['surfaceSlots'] as $elementId => $slot)
+		{
+			if(isset($levels[$elementId]) && (int) $levels[$elementId] >= 1)
+			{
+				$seeds[]	= array('x' => $slot['x'], 'y' => $slot['y']);
+			}
+		}
+		return $seeds ? $seeds : array(array('x' => 50, 'y' => 50));
+	}
+
+	private function nebenknotenCandidates(array $config, $planetId, array $seeds)
+	{
+		$random	= new PlanetViewRandom($planetId);
+		$radius	= $this->config['scene']['sphereDiameter'] / 2;
+
+		$nature	= array();
+		for($i = 0; $i < $config['natureSpots']; $i++)
+		{
+			$nature[]	= $this->pointInDisc($random, $radius * 0.85);
+		}
+		$natureRadius	= $config['natureRadius'] * $radius;
+
+		$candidates	= array();
+		for($attempt = 0; count($candidates) < $config['maxNodes'] && $attempt < $config['maxNodes'] * 20; $attempt++)
+		{
+			$point		= $this->pointInDisc($random, $radius * $config['coverage']);
+			$size		= $config['nodeSize'][0] + $random->next() * ($config['nodeSize'][1] - $config['nodeSize'][0]);
+			$brightness	= $config['nodeBrightness'][0] + $random->next() * ($config['nodeBrightness'][1] - $config['nodeBrightness'][0]);
+			$jitter		= $random->next();
+			if($this->nearestDistance($point, $nature) < $natureRadius)
+			{
+				continue;
+			}
+			$candidates[]	= array(
+				'score'		=> $this->nearestDistance($point, $seeds) / $radius + 0.35 * $jitter,
+				'node'		=> array(
+					'x'				=> round($point['x'], 2),
+					'y'				=> round($point['y'], 2),
+					'size'			=> round($size, 2),
+					'brightness'	=> $brightness,
+				),
+			);
+		}
+
+		usort($candidates, function($a, $b) {
+			return $a['score'] < $b['score'] ? -1 : ($a['score'] > $b['score'] ? 1 : 0);
+		});
+		return array_map(function($candidate) { return $candidate['node']; }, $candidates);
+	}
+
+	/**
+	 * Fine lines: each Nebenknoten to its nearest neighbours and to the nearest built Stadtknoten,
+	 * only if shorter than lineLength. Endpoints in scene percent.
+	 */
+	private function urbanLines(array $nodes, array $seeds, array $config)
+	{
+		$lines	= array();
+		$seen	= array();
+		foreach($nodes as $i => $node)
+		{
+			$distances	= array();
+			foreach($nodes as $j => $other)
+			{
+				if($i !== $j)
+				{
+					$distances[$j]	= $this->distance($node, $other);
+				}
+			}
+			asort($distances);
+			foreach(array_slice($distances, 0, $config['linesPerNode'], true) as $j => $length)
+			{
+				$key	= min($i, $j).'-'.max($i, $j);
+				if($length <= $config['lineLength'] && !isset($seen[$key]))
+				{
+					$seen[$key]	= true;
+					$lines[]	= $this->line($node, $nodes[$j]);
+				}
+			}
+
+			$nearestSeed	= null;
+			foreach($seeds as $seed)
+			{
+				if($nearestSeed === null || $this->distance($node, $seed) < $this->distance($node, $nearestSeed))
+				{
+					$nearestSeed	= $seed;
+				}
+			}
+			if($this->distance($node, $nearestSeed) <= $config['lineLength'])
+			{
+				$lines[]	= $this->line($node, $nearestSeed);
+			}
+		}
+		return $lines;
+	}
+
+	private function line(array $a, array $b)
+	{
+		return array('x1' => $a['x'], 'y1' => $a['y'], 'x2' => $b['x'], 'y2' => $b['y']);
+	}
+
+	private function pointInDisc(PlanetViewRandom $random, $radius)
+	{
+		$r		= $radius * sqrt($random->next());
+		$angle	= 2 * M_PI * $random->next();
+		return array('x' => 50 + $r * cos($angle), 'y' => 50 + $r * sin($angle));
+	}
+
+	private function nearestDistance(array $point, array $points)
+	{
+		$nearest	= INF;
+		foreach($points as $other)
+		{
+			$nearest	= min($nearest, $this->distance($point, $other));
+		}
+		return $nearest;
+	}
+
+	private function distance(array $a, array $b)
+	{
+		return sqrt(pow($a['x'] - $b['x'], 2) + pow($a['y'] - $b['y'], 2));
 	}
 
 	/**
@@ -198,5 +368,34 @@ class PlanetView
 		}
 
 		return array($match[1], ((int) $match[2] - 1) % $models[$match[1]]);
+	}
+}
+
+/**
+ * Seedable xorshift32 PRNG (no global state like mt_rand), deterministic per planet.
+ */
+class PlanetViewRandom
+{
+	const MASK	= 0xFFFFFFFF;
+
+	private $state;
+
+	public function __construct($seed)
+	{
+		$state			= ((int) $seed * 2654435761 + 0x9E3779B9) & self::MASK;
+		$this->state	= $state === 0 ? 0x6D2B79F5 : $state;
+	}
+
+	/**
+	 * @return float 0 <= x < 1
+	 */
+	public function next()
+	{
+		$x	= $this->state;
+		$x	^= ($x << 13) & self::MASK;
+		$x	^= $x >> 17;
+		$x	^= ($x << 5) & self::MASK;
+		$this->state	= $x & self::MASK;
+		return $this->state / 4294967296;
 	}
 }

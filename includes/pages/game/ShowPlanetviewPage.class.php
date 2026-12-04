@@ -48,13 +48,13 @@ class ShowPlanetviewPage extends AbstractGamePage
 		$config		= require 'includes/planetview.config.php';
 		$input		= PlanetViewInput::fromPlanet($planet, $resource, array_keys($config['surfaceSlots'] + $config['orbitSlots']), function($elementId) use ($USER, $planet) {
 			return BuildFunctions::isTechnologieAccessible($USER, $planet, $elementId);
-		});
+		}, CalculateMaxPlanetFields($planet));
 
 		Cache::get()->add(self::CACHE_KEY, 'PlanetviewAssetBuildCache');
 		$catalog	= new ArrayAssetCatalog(Cache::get()->getData(self::CACHE_KEY));
 
 		$service	= new PlanetView($config, $catalog);
-		$view		= $service->build($input['imageName'], $input['levels'], $input['queuedElementIds'], $input['accessibleElementIds']);
+		$view		= $service->build($input['imageName'], $input['levels'], $input['queuedElementIds'], $input['accessibleElementIds'], $input['urbanization']);
 
 		$megastructures	= array();
 		foreach($view['megastructures'] as $megastructure)
@@ -66,6 +66,7 @@ class ShowPlanetviewPage extends AbstractGamePage
 
 		$this->assign(array(
 			'planetName'		=> $planet['name'],
+			'planetTitle'		=> sprintf($LNG['pv_title_built'], $planet['name'], round($view['urbanization']['degree'] * 100)),
 			'assetPath'			=> self::ASSET_DIRECTORY.'/',
 			'scene'				=> $view['scene'],
 			'sphere'			=> $view['sphere'],
@@ -78,6 +79,7 @@ class ShowPlanetviewPage extends AbstractGamePage
 				'categories'		=> $view['categories'],
 				'megastructures'	=> $megastructures,
 				'network'			=> $view['network'],
+				'urbanization'		=> $view['urbanization'],
 				'href'				=> 'game.php?page=buildings',
 			)),
 		));

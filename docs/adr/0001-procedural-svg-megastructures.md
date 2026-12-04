@@ -14,3 +14,4 @@ Die Planetenansicht zeigt Gebäude als planetengroße, leuchtende Infrastruktur 
 - Das Aussehen der Megastrukturen ist Code (Template/JS/CSS), nicht Kunst. Änderungen am Stil erfordern Code-Änderungen statt neuer Bilder.
 - Nur die Kugeln bleiben Bild-Assets, mit der bestehenden Pipeline und Fallback-Logik.
 - Die Gebäudebilder aus Phase 1b sind im Git-Verlauf erhalten (Commit `4fe3e3f`).
+- **Urbanisierung (Phase 1d)** folgt demselben Muster: Der Service berechnet deterministisch (Seed = Planeten-ID) Grad, Darstellungsstärke, Nebenknoten und Linien; der Client zeichnet Stadt-Tönung, Lichterteppich, Liniennetz und Nebenknoten prozedural als SVG daraus. Es gibt keine Stadt-Texturen oder Overlay-Bilder; die Kugelbilder bleiben unverändert und werden nur abgedunkelt.

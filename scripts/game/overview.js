@@ -53,6 +53,11 @@ $(document).ready(function()
 				$('#fancybox-wrap').addClass('planetview-modal');
 			},
 			onComplete: function() {
+				// The page knows the Bebauung; replace the provisional title from the overview link (text, not HTML).
+				var title = $('#fancybox-content .planetview').attr('data-title');
+				if(title) {
+					$('#fancybox-title-float-main').text(title);
+				}
 				planetviewStart();
 			},
 			onClosed: function() {
@@ -273,12 +278,99 @@ PlanetviewScene.prototype.draw = function() {
 	this.surface = planetviewEl(this.glow, 'g', { 'clip-path': 'url(#planetview-sphere-clip)' });
 	this.cityGroup = planetviewEl(this.city, 'g', { 'clip-path': 'url(#planetview-sphere-clip)' });
 
+	this.drawUrbanization(data.urbanization || {}, parseFloat(radius));
 	this.drawNetwork(data.network || [], nodes);
 	for(i = 0; i < surface.length; i++) {
 		this.drawNode(surface[i]);
 	}
 	for(i = 0; i < orbits.length; i++) {
 		this.drawOrbit(orbits[i]);
+	}
+};
+
+// Urbanisierung (slice 1d.2), drawn once below the Stadtknoten (never per frame). From the view model (PlanetView):
+// Stadt-Tönung (city layer, normal blending: soft dark spots per Nebenknoten, faded towards the atmosphere rim, group
+// opacity ~ strength so clouds still shimmer through; skipped for gas), Lichterteppich (tiny amber specks around the
+// Nebenknoten, three paths twinkling slowly, static with reduced motion), fine Liniennetz and Nebenknoten (small ring
+// complexes projected onto the sphere like Stadtknoten). Light elements go into the screen-blended glow layer.
+PlanetviewScene.prototype.drawUrbanization = function(urban, radius) {
+	var list = urban.nodes || [], lines = urban.lines || [], strength = urban.strength || 0, i, j;
+	if(!list.length) {
+		return;
+	}
+	var gas = !!urban.gas, dim = gas ? 0.5 : 1;
+	var random = planetviewRandom(Math.round(list[0].x * 1000 + list[0].y * 7));
+	var project = function(x, y) {
+		var dx = x - 50, dy = y - 50, r = Math.min(0.995, Math.sqrt(dx * dx + dy * dy) / radius);
+		return { squash: Math.sqrt(1 - r * r), rotation: Math.atan2(dy, dx) * 180 / Math.PI, r: r };
+	};
+
+	if(urban.tint) {
+		var defs = planetviewEl(this.city, 'defs', {});
+		var spot = planetviewEl(defs, 'radialGradient', { id: 'planetview-urban-spot' });
+		planetviewEl(spot, 'stop', { offset: '0', 'stop-color': '#130a06', 'stop-opacity': '1' });
+		planetviewEl(spot, 'stop', { offset: '0.55', 'stop-color': '#160c07', 'stop-opacity': '0.85' });
+		planetviewEl(spot, 'stop', { offset: '1', 'stop-color': '#1e110a', 'stop-opacity': '0' });
+		var rim = planetviewEl(defs, 'radialGradient', { id: 'planetview-urban-rim', cx: 50, cy: 50, r: radius, gradientUnits: 'userSpaceOnUse' });
+		planetviewEl(rim, 'stop', { offset: '0.86', 'stop-color': '#fff' });
+		planetviewEl(rim, 'stop', { offset: '0.985', 'stop-color': '#000' });
+		var mask = planetviewEl(defs, 'mask', { id: 'planetview-urban-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 100, height: 100 });
+		planetviewEl(mask, 'circle', { cx: 50, cy: 50, r: radius, fill: 'url(#planetview-urban-rim)' });
+		var tint = planetviewEl(this.cityGroup, 'g', { 'class': 'planetview-urban-tint', mask: 'url(#planetview-urban-mask)', opacity: planetviewFloat(Math.min(0.95, 0.55 + 0.42 * strength)) });
+		for(i = 0; i < list.length; i++) {
+			var pt = project(list[i].x, list[i].y), tr = 5.4 + list[i].size * 2;
+			planetviewEl(tint, 'ellipse', {
+				cx: 0, cy: 0, rx: planetviewFloat(tr * Math.max(0.35, pt.squash)), ry: planetviewFloat(tr), fill: 'url(#planetview-urban-spot)',
+				transform: 'translate(' + planetviewFloat(list[i].x) + ' ' + planetviewFloat(list[i].y) + ') rotate(' + planetviewFloat(pt.rotation) + ')'
+			});
+		}
+	}
+
+	var group = planetviewEl(this.surface, 'g', { 'class': 'planetview-urban' });
+
+	// Lichterteppich: specks scattered around each Nebenknoten, squashed towards the rim.
+	var carpet = ['', '', ''];
+	for(i = 0; i < list.length; i++) {
+		var p = project(list[i].x, list[i].y), cos = Math.cos(p.rotation * Math.PI / 180), sin = Math.sin(p.rotation * Math.PI / 180);
+		var count = 14 + Math.round(26 * list[i].brightness);
+		for(j = 0; j < count; j++) {
+			var a = random() * 2 * Math.PI, d = 5 * Math.pow(random(), 0.6);
+			var u = d * Math.cos(a) * p.squash, v = d * Math.sin(a);
+			var sx = list[i].x + u * cos - v * sin, sy = list[i].y + u * sin + v * cos;
+			if(Math.pow(sx - 50, 2) + Math.pow(sy - 50, 2) > Math.pow(radius * 0.97, 2)) {
+				continue;
+			}
+			carpet[j % 3] += 'M' + planetviewFloat(sx) + ' ' + planetviewFloat(sy) + 'h0';
+		}
+	}
+	var lights = planetviewEl(group, 'g', { stroke: '#ff6a2a', 'stroke-linecap': 'round', fill: 'none', opacity: planetviewFloat(dim * (0.35 + 0.45 * strength)) });
+	for(i = 0; i < 3; i++) {
+		if(carpet[i]) {
+			planetviewEl(lights, 'path', { d: carpet[i], 'stroke-width': planetviewFloat(0.12 + i * 0.05), 'class': 'planetview-twinkle planetview-twinkle-' + i });
+		}
+	}
+
+	// Liniennetz: fine straight lines.
+	var path = '';
+	for(i = 0; i < lines.length; i++) {
+		path += 'M' + planetviewFloat(lines[i].x1) + ' ' + planetviewFloat(lines[i].y1) + 'L' + planetviewFloat(lines[i].x2) + ' ' + planetviewFloat(lines[i].y2);
+	}
+	if(path) {
+		planetviewEl(group, 'path', { d: path, fill: 'none', stroke: '#e8a463', 'stroke-width': 0.07, 'stroke-opacity': planetviewFloat(dim * (0.3 + 0.3 * strength)) });
+	}
+
+	// Nebenknoten: one or two thin concentric rings plus a dot.
+	for(i = 0; i < list.length; i++) {
+		var n = list[i], q = project(n.x, n.y), nr = n.size / 2;
+		var g = planetviewEl(group, 'g', {
+			transform: 'translate(' + planetviewFloat(n.x) + ' ' + planetviewFloat(n.y) + ') rotate(' + planetviewFloat(q.rotation) + ') scale(' + planetviewFloat(q.squash) + ' 1)',
+			stroke: '#f0b070', fill: 'none', opacity: planetviewFloat(n.brightness), 'stroke-width': 0.07
+		});
+		planetviewEl(g, 'circle', { r: planetviewFloat(nr) });
+		if(nr > 0.45) {
+			planetviewEl(g, 'circle', { r: planetviewFloat(nr * 0.55), 'stroke-dasharray': planetviewFloat(nr * 0.5) + ' ' + planetviewFloat(nr * 0.2) });
+		}
+		planetviewEl(g, 'circle', { r: 0.1, fill: '#ffd9a8', stroke: 'none' });
 	}
 };
 

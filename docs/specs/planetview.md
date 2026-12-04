@@ -87,9 +87,16 @@ Umgesetzt und committet (`4fe3e3f`); die Gebäudebilder werden durch Phase 1c er
 - **1c.2 Szene (SVG).** Prozedurales Zeichnen von Stadtknoten, Netzlinien und Orbitalringen mit Verkehr; Interaktion (Tooltip, Klick, Touch, Pause), Bau-/Bauplatz-Darstellung, reduzierte Bewegung.
 - **1c.3 Feinschliff + Aufräumen.** Slot-Layout und Farben visuell abstimmen (alle Biome), Gebäude-Assets und Generator-Teile entfernen, Styleguide und Slot-Schablone aktualisieren, Gesamtstatus.
 
+Umgesetzt und committet (`babf6f2`).
+
+**Phase 1d – Urbanisierung (Revision 2026-12-04):**
+
+- **1d.1 Service + Config + Seite.** Urbanisierungsgrad aus Feldern, Wachstumskurve, deterministische Nebenknoten und feines Liniennetz mit Häufung um gebaute Stadtknoten, Gas-Sonderfall, Bebauung im Modal-Titel. Vollständig unit-getestet.
+- **1d.2 Szene + Feinschliff + Doku.** Stadt-Tönung, Nebenknoten, Liniennetz, Lichterteppich zeichnen; visuell auf allen Biomen bei niedriger, mittlerer und voller Urbanisierung abstimmen; Doku und Status.
+
 Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-megastructures.md`.
 
-**Phase 2 – Erweiterungen (außerhalb dieses Specs, siehe Out of Scope):** Mondansicht, Basiskugeln ersetzen die alten JPGs, Wolken-Animation, Urbanisierungsgrad (Planet wird mit Gesamtausbau dunkler/lichterreicher).
+**Phase 2 – Erweiterungen (außerhalb dieses Specs, siehe Out of Scope):** Mondansicht, Basiskugeln ersetzen die alten JPGs, Wolken-Animation.
 
 ### Darstellung
 
@@ -127,6 +134,23 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
   - Modell = `(NN − 1) mod Anzahl_Modelle_des_Bioms`
 - Die Anzahl Modelle pro Biom (2–3) ist konfigurierbar.
 - Unbekannter/ungültiger Bildname → definierter Fallback (z. B. Biom `normaltemp`, Modell 0), keine Exception.
+
+### Urbanisierung
+
+- **Urbanisierungsgrad** (siehe `CONTEXT.md`) = belegte Felder ÷ maximale Felder (`field_current` ÷ `CalculateMaxPlanetFields()`, inkl. Terraformer), begrenzt auf 0..1. Ein neuer Terraformer-Level darf den Grad leicht senken.
+- Darstellungsstärke = Grad hoch Exponent (Config, z. B. 0,5 – Wurzelkurve), damit schon wenige belegte Felder sichtbar Stadt zeigen.
+- Elemente, alle mit der Darstellungsstärke skaliert:
+  1. **Stadt-Tönung:** dunkle, bräunliche, nicht deckende Abdunklung der Oberfläche in den urbanisierten Bereichen; Atmosphärenrand bleibt hell, Wolken schimmern durch.
+  2. **Nebenknoten:** viele kleine, schwach leuchtende Ringe/Punkte, nicht interaktiv, ohne Gebäude.
+  3. **Feines Liniennetz:** dünne Linien zwischen Nebenknoten und zu benachbarten Stadtknoten.
+  4. **Lichterteppich:** feines Funkeln (Stadtlichter) auf urbanisierter Fläche.
+- **Verteilung:** wächst von den gebauten Stadtknoten aus – Nebenknoten häufen sich um sie und breiten sich mit steigendem Grad in die Fläche aus. Deterministisch pro Planet (Seed = Planeten-ID), stabil zwischen Aufrufen.
+- **Voll urbanisiert (100 %):** ~90–95 % der sichtbaren Oberfläche bedeckt, minimale Natur bleibt sichtbar (Ökumenopolis).
+- **Gasriesen:** keine Stadt-Tönung; nur schwebende Lichtcluster (Elemente 2–4) in schwächerer Ausprägung.
+- Stadtknoten, Netzlinien und Orbitalringe bleiben die hellsten Elemente; die Urbanisierung ist Hintergrund.
+- **Anzeige:** Modal-Titel „Planetenansicht: {Name} · Bebauung {N} %“ (Sprachschlüssel de/en, übrige Fallback).
+- Der Service berechnet Grad, Darstellungsstärke, Nebenknoten (Position, Größe, Helligkeit) und Linien; der Client zeichnet nur.
+- **Darstellung (1d.2):** Die Tönung entsteht im Client aus weichen dunklen Flecken pro Nebenknoten (keine eigenen Tönungsdaten im View-Model), mit Maske zum Atmosphärenrand ausgeblendet; Deckkraft 0,55 + 0,42 × Darstellungsstärke (max. 0,95), damit schon ein frischer Planet sichtbare Stadt um seine Knoten zeigt. Lichterteppich = Lichtpunkte um die Nebenknoten, langsam funkelnd (reduzierte Bewegung → statisch). Nebenknoten werden wie Stadtknoten zum Rand gestaucht. Alles wird einmal beim Öffnen gezeichnet, nicht pro Frame.
 
 ### Gebäude, Slots und Tiers
 
@@ -174,6 +198,7 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
     - Orbitalring zusätzlich: Radius, Stauchung, Neigung, Umlaufzeit, Phasenversatz, Anzahl Verkehrs-Lichtpunkte
   - Liste der Netzlinien: Paare von Gebäude-IDs (beide gebaut)
   - Kategorien: Name → Farbe
+  - Urbanisierung: Grad (0..1), Darstellungsstärke, Gas-Modus, Liste der Nebenknoten (x, y, Größe, Helligkeit), Liste der Linien (Endpunkte)
 - Kein Wissen über Templates oder HTML.
 
 ### Modul: AJAX-Seite `planetview`
@@ -209,6 +234,7 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
   - Projektion: Slot in Kugelmitte → Stauchung 1; Stauchung nimmt mit dem Abstand zur Mitte ab; Drehwinkel zeigt radial (z. B. Slot rechts der Mitte → 0°/180°, darüber/darunter → ±90°, je nach gewählter Konvention).
   - z-Index-Ordnung folgt der y-Position.
   - Netzlinien: nur Paare mit beiden Enden gebaut; Bauplätze und ungebaute Gebäude erzeugen keine Linie.
+  - Urbanisierung: Grad aus Feldern (0, Teilwert, voll, > voll → 1, Maximalfelder 0 → 0); Kurve gemäß Exponent; gleiche Eingaben + gleiche Planeten-ID → identische Nebenknoten, andere ID → andere; Anzahl/Fläche wächst monoton mit dem Grad; Nebenknoten liegen in der Kugel und häufen sich um gebaute Stadtknoten; Gas → keine Tönung.
 - Nicht automatisiert getestet (manuelle Prüfung): AJAX-Seite inkl. Zugriffsprüfung, Template, SVG-Darstellung, Modal, Tooltips, Touch, Skalierung, Verkehrs-Animation, Verdeckung, Pause, reduzierte Bewegung, Lesbarkeit auf allen Biomen.
 - Prior Art: Im Repo gibt es keine nutzbare PHP-Testinfrastruktur (nur ein PhantomJS-Stub). Die PHPUnit-Einrichtung ist Teil von Slice 1.1 und setzt das Muster für künftige Tests.
 
@@ -216,7 +242,6 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
 
 - Mondansicht (Mondbasis, Phalanx, Sprungtor) – Phase 2.
 - Biom-spezifische Stile der Megastrukturen – Phase 2.
-- Urbanisierungsgrad (globale Abdunklung/Stadtlichter nach Gesamtausbau) – Phase 2.
 - Ersetzen der alten Planeten-JPGs in Übersicht, Planetenliste, Galaxie und Planetenauswahl – Phase 2.
 - Animationen außer dem Verkehr auf den Orbitalringen und dem Bau-Puls (Wolken, Rotationsillusion) – Phase 2.
 - Überarbeitung der Basiskugeln (z. B. Nachtseite mit Stadtlichtern).
