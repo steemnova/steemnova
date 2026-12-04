@@ -150,7 +150,7 @@ Architektur-Entscheidung zur Darstellungstechnik: `docs/adr/0001-procedural-svg-
 - Stadtknoten, Netzlinien und Orbitalringe bleiben die hellsten Elemente; die Urbanisierung ist Hintergrund.
 - **Anzeige:** Modal-Titel „Planetenansicht: {Name} · Bebauung {N} %“ (Sprachschlüssel de/en, übrige Fallback).
 - Der Service berechnet Grad, Darstellungsstärke, Nebenknoten (Position, Größe, Helligkeit) und Linien; der Client zeichnet nur.
-- **Darstellung (1d.2):** Die Tönung entsteht im Client aus weichen dunklen Flecken pro Nebenknoten (keine eigenen Tönungsdaten im View-Model), mit Maske zum Atmosphärenrand ausgeblendet; Deckkraft 0,55 + 0,42 × Darstellungsstärke (max. 0,95), damit schon ein frischer Planet sichtbare Stadt um seine Knoten zeigt. Lichterteppich = Lichtpunkte um die Nebenknoten, langsam funkelnd (reduzierte Bewegung → statisch). Nebenknoten werden wie Stadtknoten zum Rand gestaucht. Alles wird einmal beim Öffnen gezeichnet, nicht pro Frame.
+- **Darstellung (1d.2):** Die Tönung entsteht im Client aus vielen kleinen Ballungen um die Nebenknoten (keine eigenen Tönungsdaten im View-Model), die per SVG-Filter gegen feines Rauschen geschwellt werden: dicht → geschlossen dunkel, Ränder körnig ausfransend; Deckkraft und Fleckgröße wachsen mit der Darstellungsstärke (1d.3), ab hoher Stärke dämpft ein Schleier die Naturflecken; Maske zum Atmosphärenrand. Lichterteppich = rötlich-amber Lichtpunkte, in den Ballungen verdichtet, langsam funkelnd (reduzierte Bewegung → statisch). Nebenknoten werden wie Stadtknoten zum Rand gestaucht. Alles wird einmal beim Öffnen gezeichnet, nicht pro Frame.
 
 ### Gebäude, Slots und Tiers
 

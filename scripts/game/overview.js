@@ -289,9 +289,9 @@ PlanetviewScene.prototype.draw = function() {
 };
 
 // Urbanisierung (slice 1d.2), drawn once below the Stadtknoten (never per frame). From the view model (PlanetView):
-// Stadt-Tönung (city layer, normal blending: soft dark spots per Nebenknoten, faded towards the atmosphere rim, group
-// opacity ~ strength so clouds still shimmer through; skipped for gas), Lichterteppich (tiny amber specks around the
-// Nebenknoten, three paths twinkling slowly, static with reduced motion), fine Liniennetz and Nebenknoten (small ring
+// Stadt-Tönung (city layer, normal blending: small spots per Ballung, grain-thresholded and frayed by one SVG filter,
+// faded towards the atmosphere rim, opacity and size ~ strength; skipped for gas), Lichterteppich (reddish specks
+// concentrated in the Ballungen, three paths twinkling slowly, static with reduced motion), fine Liniennetz and Nebenknoten (small ring
 // complexes projected onto the sphere like Stadtknoten). Light elements go into the screen-blended glow layer.
 PlanetviewScene.prototype.drawUrbanization = function(urban, radius) {
 	var list = urban.nodes || [], lines = urban.lines || [], strength = urban.strength || 0, i, j;
@@ -305,48 +305,74 @@ PlanetviewScene.prototype.drawUrbanization = function(urban, radius) {
 		return { squash: Math.sqrt(1 - r * r), rotation: Math.atan2(dy, dx) * 180 / Math.PI, r: r };
 	};
 
+	// Clumps: one to three dense Ballungen per Nebenknoten (offset towards nothing, squashed towards the rim like the node).
+	var clumps = [];
+	for(i = 0; i < list.length; i++) {
+		var p = project(list[i].x, list[i].y), cos = Math.cos(p.rotation * Math.PI / 180), sin = Math.sin(p.rotation * Math.PI / 180);
+		var k = 1 + Math.floor(random() * (1 + 2 * strength) + list[i].brightness);
+		for(j = 0; j < k; j++) {
+			var ca = random() * 2 * Math.PI, cd = j === 0 ? 0 : 1.2 + random() * 2.8;
+			var cu = cd * Math.cos(ca) * p.squash, cv = cd * Math.sin(ca);
+			clumps.push({ x: list[i].x + cu * cos - cv * sin, y: list[i].y + cu * sin + cv * cos, r: 0.9 + random() * 1.6 + list[i].size * 0.6, squash: p.squash, cos: cos, sin: sin, rotation: p.rotation, weight: list[i].brightness });
+		}
+	}
+
 	if(urban.tint) {
+		// Stadt-Tönung: many small soft spots summed up, then thresholded against fine noise (feTurbulence) inside one
+		// filter, so only dense areas turn solid and the edges fray into grain. Low strength: lights dominate.
 		var defs = planetviewEl(this.city, 'defs', {});
 		var spot = planetviewEl(defs, 'radialGradient', { id: 'planetview-urban-spot' });
-		planetviewEl(spot, 'stop', { offset: '0', 'stop-color': '#130a06', 'stop-opacity': '1' });
-		planetviewEl(spot, 'stop', { offset: '0.55', 'stop-color': '#160c07', 'stop-opacity': '0.85' });
-		planetviewEl(spot, 'stop', { offset: '1', 'stop-color': '#1e110a', 'stop-opacity': '0' });
+		planetviewEl(spot, 'stop', { offset: '0', 'stop-color': '#000', 'stop-opacity': '0.9' });
+		planetviewEl(spot, 'stop', { offset: '0.5', 'stop-color': '#000', 'stop-opacity': '0.5' });
+		planetviewEl(spot, 'stop', { offset: '1', 'stop-color': '#000', 'stop-opacity': '0' });
 		var rim = planetviewEl(defs, 'radialGradient', { id: 'planetview-urban-rim', cx: 50, cy: 50, r: radius, gradientUnits: 'userSpaceOnUse' });
 		planetviewEl(rim, 'stop', { offset: '0.86', 'stop-color': '#fff' });
 		planetviewEl(rim, 'stop', { offset: '0.985', 'stop-color': '#000' });
 		var mask = planetviewEl(defs, 'mask', { id: 'planetview-urban-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 100, height: 100 });
 		planetviewEl(mask, 'circle', { cx: 50, cy: 50, r: radius, fill: 'url(#planetview-urban-rim)' });
-		var tint = planetviewEl(this.cityGroup, 'g', { 'class': 'planetview-urban-tint', mask: 'url(#planetview-urban-mask)', opacity: planetviewFloat(Math.min(0.95, 0.55 + 0.42 * strength)) });
-		for(i = 0; i < list.length; i++) {
-			var pt = project(list[i].x, list[i].y), tr = 5.4 + list[i].size * 2;
+		var grain = planetviewEl(defs, 'filter', { id: 'planetview-urban-grain', filterUnits: 'userSpaceOnUse', x: 0, y: 0, width: 100, height: 100, 'color-interpolation-filters': 'sRGB' });
+		planetviewEl(grain, 'feTurbulence', { type: 'fractalNoise', baseFrequency: 0.35, numOctaves: 2, seed: 7, result: 'warp' });
+		planetviewEl(grain, 'feDisplacementMap', { 'in': 'SourceAlpha', in2: 'warp', scale: 2.4, xChannelSelector: 'R', yChannelSelector: 'G', result: 'frayed' });
+		planetviewEl(grain, 'feTurbulence', { type: 'fractalNoise', baseFrequency: 3, numOctaves: 2, seed: 3, result: 'fine' });
+		planetviewEl(grain, 'feColorMatrix', { 'in': 'fine', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -0.3', result: 'noise' });
+		planetviewEl(grain, 'feComposite', { 'in': 'frayed', in2: 'noise', operator: 'arithmetic', k1: 0, k2: planetviewFloat(1.2 + 1.4 * strength), k3: -0.6, k4: 0, result: 'alpha' });
+		planetviewEl(grain, 'feFlood', { 'flood-color': '#1a0c06', result: 'color' });
+		planetviewEl(grain, 'feComposite', { 'in': 'color', in2: 'alpha', operator: 'in' });
+		var tint = planetviewEl(planetviewEl(this.cityGroup, 'g', { 'class': 'planetview-urban-tint', mask: 'url(#planetview-urban-mask)', opacity: planetviewFloat(Math.min(0.95, 0.3 + 0.65 * strength)) }), 'g', { filter: 'url(#planetview-urban-grain)' });
+		// Dense planets: a faint veil over everything, so the remaining nature patches stay muted.
+		if(strength > 0.75) {
+			planetviewEl(tint, 'circle', { cx: 50, cy: 50, r: radius, fill: '#000', 'fill-opacity': planetviewFloat((strength - 0.75) * 2.4) });
+		}
+		for(i = 0; i < clumps.length; i++) {
+			var c = clumps[i], tr = c.r * (1 + 1.2 * strength) + 3 * Math.pow(strength, 3);
 			planetviewEl(tint, 'ellipse', {
-				cx: 0, cy: 0, rx: planetviewFloat(tr * Math.max(0.35, pt.squash)), ry: planetviewFloat(tr), fill: 'url(#planetview-urban-spot)',
-				transform: 'translate(' + planetviewFloat(list[i].x) + ' ' + planetviewFloat(list[i].y) + ') rotate(' + planetviewFloat(pt.rotation) + ')'
+				cx: 0, cy: 0, rx: planetviewFloat(tr * Math.max(0.35, c.squash)), ry: planetviewFloat(tr), fill: 'url(#planetview-urban-spot)',
+				transform: 'translate(' + planetviewFloat(c.x) + ' ' + planetviewFloat(c.y) + ') rotate(' + planetviewFloat(c.rotation) + ')'
 			});
 		}
 	}
 
 	var group = planetviewEl(this.surface, 'g', { 'class': 'planetview-urban' });
 
-	// Lichterteppich: specks scattered around each Nebenknoten, squashed towards the rim.
+	// Lichterteppich: dense reddish specks inside each clump plus a sparse halo, squashed towards the rim.
 	var carpet = ['', '', ''];
-	for(i = 0; i < list.length; i++) {
-		var p = project(list[i].x, list[i].y), cos = Math.cos(p.rotation * Math.PI / 180), sin = Math.sin(p.rotation * Math.PI / 180);
-		var count = 14 + Math.round(26 * list[i].brightness);
+	for(i = 0; i < clumps.length; i++) {
+		var cl = clumps[i], count = 10 + Math.round(22 * cl.weight + 10 * strength);
 		for(j = 0; j < count; j++) {
-			var a = random() * 2 * Math.PI, d = 5 * Math.pow(random(), 0.6);
-			var u = d * Math.cos(a) * p.squash, v = d * Math.sin(a);
-			var sx = list[i].x + u * cos - v * sin, sy = list[i].y + u * sin + v * cos;
+			var a = random() * 2 * Math.PI, d = cl.r * (j % 4 === 0 ? 1.8 : 1) * Math.pow(random(), 0.8);
+			var u = d * Math.cos(a) * cl.squash, v = d * Math.sin(a);
+			var sx = cl.x + u * cl.cos - v * cl.sin, sy = cl.y + u * cl.sin + v * cl.cos;
 			if(Math.pow(sx - 50, 2) + Math.pow(sy - 50, 2) > Math.pow(radius * 0.97, 2)) {
 				continue;
 			}
-			carpet[j % 3] += 'M' + planetviewFloat(sx) + ' ' + planetviewFloat(sy) + 'h0';
+			carpet[j % 3] += 'M' + planetviewFloat(sx) + ' ' + planetviewFloat(sy) + 'h' + (j % 5 === 0 ? '0.18' : '0');
 		}
 	}
-	var lights = planetviewEl(group, 'g', { stroke: '#ff6a2a', 'stroke-linecap': 'round', fill: 'none', opacity: planetviewFloat(dim * (0.35 + 0.45 * strength)) });
+	var lights = planetviewEl(group, 'g', { 'stroke-linecap': 'round', fill: 'none', opacity: planetviewFloat(dim * 0.8) });
+	var tones = ['#e0401e', '#ff6a2a', '#ff9a4a'];
 	for(i = 0; i < 3; i++) {
 		if(carpet[i]) {
-			planetviewEl(lights, 'path', { d: carpet[i], 'stroke-width': planetviewFloat(0.12 + i * 0.05), 'class': 'planetview-twinkle planetview-twinkle-' + i });
+			planetviewEl(lights, 'path', { d: carpet[i], stroke: tones[i], 'stroke-width': planetviewFloat(0.11 + i * 0.04), 'class': 'planetview-twinkle planetview-twinkle-' + i });
 		}
 	}
 

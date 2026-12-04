@@ -85,8 +85,8 @@ Vokabular (siehe `CONTEXT.md`): **Urbanisierungsgrad** (belegte ÷ maximale Feld
 | Menge, Verteilung | Config `urbanization`: `exponent`, `maxNodes`, `coverage`, `natureSpots`, `natureRadius` | mehr Natur bei 100 %: `natureSpots`/`natureRadius` erhöhen |
 | Nebenknoten | Config `nodeSize`, `nodeBrightness`; Form in `drawUrbanization` (`overview.js`) | Helligkeit deutlich unter den Stadtknoten halten |
 | Liniennetz | Config `lineLength`, `linesPerNode`; Deckkraft `0,3 + 0,3 × Stärke` in `drawUrbanization` | |
-| Stadt-Tönung | `drawUrbanization`: Verlauf `#planetview-urban-spot` (#130a06 → transparent), Fleckradius `5,4 + 2 × Größe`, Gruppen-Deckkraft `min(0,95; 0,55 + 0,42 × Stärke)`, Randmaske `#planetview-urban-rim` (0,86–0,985 Kugelradius) | auf hellen Biomen (eis, wuesten) prüfen: zu wenig Deckkraft wirkt milchig-grau |
-| Lichterteppich | `drawUrbanization`: 14 + 26 × Helligkeit Punkte je Nebenknoten im Radius 5, Farbe `#ff6a2a`; Funkeln CSS `planetview-twinkle` | Funkeln ruhig halten |
+| Stadt-Tönung | `drawUrbanization`: 1–3 Ballungen je Nebenknoten (Radius `0,9–2,5 + 0,6 × Größe`), Fleck `r × (1 + 1,2 × Stärke) + 3 × Stärke³` mit Verlauf `#planetview-urban-spot`; Filter `#planetview-urban-grain`: Ränder per `feDisplacementMap` ausgefranst, Alpha `(1,2 + 1,4 × Stärke) × Dichte − 0,6 × Rauschen` (feTurbulence) → körnig, Farbe `#1a0c06`; Gruppen-Deckkraft `min(0,95; 0,3 + 0,65 × Stärke)`; ab Stärke 0,75 Schleier über die ganze Scheibe (dämpft Naturflecken); Randmaske `#planetview-urban-rim` (0,86–0,985 Kugelradius) | auf hellen Biomen (eis, wuesten) prüfen: zu wenig Deckkraft wirkt milchig-grau |
+| Lichterteppich | `drawUrbanization`: `10 + 22 × Helligkeit + 10 × Stärke` Punkte je Ballung (jeder 4. im 1,8-fachen Radius, jeder 5. als kurzer Strich), drei Töne `#e0401e`/`#ff6a2a`/`#ff9a4a`, Deckkraft 0,8 (Gas × 0,5); Funkeln CSS `planetview-twinkle` | Funkeln ruhig halten |
 | Gas | Config `gasFactor` (Service) bzw. Faktor 0,5 im Client für Linien/Licht | |
 
 ### Slot-Schablone

@@ -39,3 +39,19 @@ Stand: Slices 1d.1 und 1d.2 erledigt, alles uncommittet auf `feature/planetview`
 - Bei 100 % bleiben die Naturflecken teils als helle, unscharfe Inseln (eis); Abdeckung über `natureSpots`/`natureRadius` steuerbar.
 - Performance: ca. 180 Nebenknoten-Gruppen + 180 Tönungsflecken + 3 Pfade, einmal gezeichnet; Funkeln als CSS-Opacity auf 3 Pfaden. Kein Ruckeln beobachtet, nicht auf schwachen Geräten gemessen.
 - Slot-Schablone nicht neu erzeugt (profitiert nicht davon).
+
+## Nachtrag 1d.3 (Feinschliff niedrige/mittlere Bebauung)
+
+Nur Client geändert (`scripts/game/overview.js`, `drawUrbanization`), kein PHP, kein Service, keine Kugel-Datei. `tests/vendor/bin/phpunit` OK (108 Tests, 3127 Assertions), `node --check` sauber, `pv.js` (normal + `reduced`) und `touch.js` ohne Fehler.
+
+- **Ballungen:** je Nebenknoten 1–3 kleine Ballungen (mehr bei höherer Stärke/Helligkeit); Tönung und Lichter hängen daran statt an einem großen Fleck pro Knoten.
+- **Körnige Tönung:** ein Filter `#planetview-urban-grain` (feTurbulence + feDisplacementMap + arithmetische Schwelle gegen feines Rauschen) über der Tönungsgruppe – dichte Bereiche geschlossen dunkel, Ränder körnig/ausfransend. Deckkraft `0,3 + 0,65 × Stärke`, Fleckgröße wächst mit Stärke; ab Stärke 0,75 Schleier über die Scheibe → Naturflecken bei 100 % klein und gedämpft.
+- **Lichterteppich:** in den Ballungen verdichtet, drei rötlich-amber Töne, teils kurze Striche, Deckkraft konstant 0,8 (Gas × 0,5).
+- Doku nachgezogen: `docs/planetview-assets.md` (Tabelle Tönung/Lichterteppich), `docs/specs/planetview.md` (Darstellung).
+
+Screenshots: neu `/tmp/pvpw/out/sheet.png` und `/tmp/pvpw/out/u-<prozent>-<bild>.png`; vorher (1d.2) gesichert in `/tmp/pvpw/before/sheet-1d2.png` bzw. `/tmp/pvpw/before/u-*.png`.
+
+Offene Punkte:
+- Auf sehr hellem Eis wirkt die Körnung bei 5 % leicht grau-braun (Screen-Lichter sind auf Weiß kaum sichtbar, daher ist etwas Tönung nötig).
+- Filter wird bei Hover auf Stadtknoten (Ebene `city`) neu gerastert; kein Ruckeln beobachtet, nicht auf schwachen Geräten gemessen.
+- Bei 100 % etwas grauer als in 1d.2 (Schleier schwarz statt braun) – ggf. Schleierfarbe wärmer.
